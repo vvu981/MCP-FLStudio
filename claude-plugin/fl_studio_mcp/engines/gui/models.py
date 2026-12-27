@@ -104,6 +104,35 @@ class UIElementInfo:
         }
 
 
+@dataclass(frozen=True)
+class UIAControlState:
+    """Value-pattern state exposed by an accessible UI Automation control."""
+
+    value: str | None = None
+    range_value: float | None = None
+    minimum: float | None = None
+    maximum: float | None = None
+    is_read_only: bool | None = None
+
+    @property
+    def supports_range_value(self) -> bool:
+        return (
+            self.range_value is not None
+            and self.minimum is not None
+            and self.maximum is not None
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "value": self.value,
+            "range_value": self.range_value,
+            "minimum": self.minimum,
+            "maximum": self.maximum,
+            "is_read_only": self.is_read_only,
+            "supports_range_value": self.supports_range_value,
+        }
+
+
 @dataclass
 class CaptureResult:
     """Captured screenshot image paired with geometry and optional file path."""

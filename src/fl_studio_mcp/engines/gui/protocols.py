@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
-from .models import UIElementInfo, WindowInfo, WindowRect
+from .models import UIAControlState, UIElementInfo, WindowInfo, WindowRect
 
 
 @runtime_checkable
@@ -30,6 +30,14 @@ class WindowBackend(Protocol):
         control_type: str | None = None,
         max_elements: int = 60,
     ) -> list[UIElementInfo]: ...
+
+    def get_uia_control_state(
+        self, hwnd: int, *, name: str, automation_id: str
+    ) -> UIAControlState: ...
+
+    def set_uia_range_value(
+        self, hwnd: int, *, name: str, automation_id: str, value: float
+    ) -> None: ...
 
 
 @runtime_checkable

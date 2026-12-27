@@ -16,7 +16,13 @@ from fl_studio_mcp.engines.gui.exceptions import (
     OCRError,
     WindowNotFoundError,
 )
-from fl_studio_mcp.engines.gui.models import UIElementInfo, WindowInfo, WindowRect
+from fl_studio_mcp.engines.gui.models import (
+    UIAControlState,
+    UIElementInfo,
+    WindowInfo,
+    WindowRect,
+)
+from fl_studio_mcp.engines.gui.workflows import plugin_controls
 from fl_studio_mcp.server import build_server
 from fl_studio_mcp.tools import gui as gui_tools
 
@@ -27,6 +33,10 @@ class _StubWindowBackend:
         self.fg_hwnd = 100
         self.minimized = False
         self.uia_elements: list[UIElementInfo] = []
+        self.secondary: list[WindowInfo] = []
+        self.uia_states: dict[tuple[str, str], UIAControlState] = {}
+        self.uia_set_calls: list[tuple[int, str, str, float]] = []
+        self.ignore_uia_set = False
 
     def find_main_window(self, class_name: str) -> int | None:
         return self.main_hwnd
@@ -53,6 +63,9 @@ class _StubWindowBackend:
                 rect=WindowRect(0, 0, 400, 300),
                 is_foreground=(self.fg_hwnd == 999),
             )
+        for window in self.secondary:
+            if hwnd == window.hwnd:
+                return window
         raise WindowNotFoundError(f"Unknown hwnd {hwnd}")
 
     def get_foreground_hwnd(self) -> int:
@@ -64,7 +77,10 @@ class _StubWindowBackend:
         return True
 
     def list_process_windows(self, pid: int) -> list[WindowInfo]:
-        return [self.get_window_info(self.main_hwnd, is_main=True)]
+        if self.main_hwnd is None:
+            return []
+        main = self.get_window_info(self.main_hwnd, is_main=True)
+        return [main, *(item for item in self.secondary if item.pid == pid)]
 
     def find_uia_elements(
         self,
@@ -74,10 +90,30 @@ class _StubWindowBackend:
         control_type: str | None = None,
         max_elements: int = 60,
     ) -> list[UIElementInfo]:
-        items = self.uia_elements
+        items = self.uia_elements if hwnd in {100, *(w.hwnd for w in self.secondary)} else []
         if title is not None:
             items = [e for e in items if title.lower() in e.name.lower()]
         return items[:max_elements]
+
+    def get_uia_control_state(
+        self, hwnd: int, *, name: str, automation_id: str
+    ) -> UIAControlState:
+        assert any(window.hwnd == hwnd for window in self.secondary)
+        return self.uia_states[(name, automation_id)]
+
+    def set_uia_range_value(
+        self, hwnd: int, *, name: str, automation_id: str, value: float
+    ) -> None:
+        self.uia_set_calls.append((hwnd, name, automation_id, value))
+        if not self.ignore_uia_set:
+            current = self.uia_states[(name, automation_id)]
+            self.uia_states[(name, automation_id)] = UIAControlState(
+                value=str(value),
+                range_value=value,
+                minimum=current.minimum,
+                maximum=current.maximum,
+                is_read_only=False,
+            )
 
 
 class _StubInputBackend:
@@ -207,9 +243,350 @@ async def test_gui_tools_are_registered() -> None:
         "fl_gui_verify_workflow",
         "fl_gui_load_plugin",
         "fl_gui_load_preset",
+        "fl_gui_inspect_plugin_controls",
+        "fl_gui_set_plugin_control",
     }
     assert expected.issubset(names)
 
+
+def _plugin_window(gui_env, controls: list[UIElementInfo]) -> None:
+    wb = gui_env["wb"]
+    wb.secondary = [window for window in wb.secondary if window.title != "Vital"]
+    wb.secondary.append(
+        WindowInfo(
+            hwnd=101,
+            pid=4242,
+            title="Vital",
+            class_name="TPluginForm",
+            rect=WindowRect(250, 150, 600, 400),
+            is_foreground=True,
+            owner_hwnd=100,
+        )
+    )
+    wb.fg_hwnd = 101
+    wb.uia_elements = controls
+    for control in controls:
+        wb.uia_states[(control.name, control.automation_id)] = UIAControlState(
+            value="0.25",
+            range_value=0.25,
+            minimum=0.0,
+            maximum=1.0,
+            is_read_only=False,
+        )
+
+
+def _native_plugin_params(monkeypatch, params: list[dict] | None = None) -> None:
+    monkeypatch.setattr(plugin_controls, "get_bridge", lambda: object())
+    monkeypatch.setattr(
+        plugin_controls,
+        "fetch_all_pages",
+        lambda *_args, **_kwargs: {"plugin": "Vital", "params": params or []},
+    )
+
+
+@pytest.mark.asyncio
+async def test_plugin_control_inspection_is_scoped_to_named_plugin_window(gui_env) -> None:
+    _plugin_window(
+        gui_env,
+        [
+            UIElementInfo(
+                name="Gain",
+                control_type="Slider",
+                automation_id="gain",
+                class_name="Slider",
+                rect=WindowRect(300, 200, 30, 30),
+            )
+        ],
+    )
+
+    res = await _call("fl_gui_inspect_plugin_controls", {"plugin_name": "Vital"})
+
+    assert res["ok"] is True
+    assert res["target_window"]["hwnd"] == 101
+    assert res["result"]["controls"][0]["name"] == "Gain"
+    assert res["result"]["controls"][0]["value_state"]["range_value"] == 0.25
+
+
+@pytest.mark.asyncio
+async def test_plugin_control_set_reads_native_list_and_verifies_uia_value(
+    gui_env, monkeypatch
+) -> None:
+    control = UIElementInfo(
+        name="Output",
+        control_type="Slider",
+        automation_id="output",
+        class_name="Slider",
+        rect=WindowRect(300, 200, 30, 30),
+    )
+    _plugin_window(gui_env, [control])
+    _native_plugin_params(monkeypatch)
+
+    res = await _call(
+        "fl_gui_set_plugin_control",
+        {
+            "plugin_name": "Vital",
+            "control_name": "Output",
+            "value": 0.75,
+            "track": 0,
+            "slot": -1,
+            "confirmed": True,
+        },
+    )
+
+    assert res["ok"] is True
+    assert res["verification"]["verified"] is True
+    assert res["verification"]["method"] == "uia_range_value_readback"
+    assert res["result"]["before"]["range_value"] == 0.25
+    assert res["result"]["after"]["range_value"] == 0.75
+    assert gui_env["wb"].uia_set_calls == [(101, "Output", "output", 0.75)]
+    assert gui_env["ib"].events == []
+
+
+@pytest.mark.asyncio
+async def test_plugin_control_set_rejects_missing_or_ambiguous_controls(
+    gui_env, monkeypatch
+) -> None:
+    _plugin_window(gui_env, [])
+    _native_plugin_params(monkeypatch)
+    args = {
+        "plugin_name": "Vital",
+        "control_name": "Gain",
+        "value": 0.5,
+        "track": 0,
+        "slot": -1,
+        "confirmed": True,
+    }
+
+    missing = await _call("fl_gui_set_plugin_control", args)
+    assert missing["status"] == "CONTROL_NOT_FOUND"
+
+    duplicates = [
+        UIElementInfo(
+            name="Gain",
+            control_type="Slider",
+            automation_id=automation_id,
+            class_name="Slider",
+            rect=WindowRect(300 + offset, 200, 30, 30),
+        )
+        for offset, automation_id in enumerate(("gain-a", "gain-b"))
+    ]
+    _plugin_window(gui_env, duplicates)
+    ambiguous = await _call("fl_gui_set_plugin_control", args)
+    assert ambiguous["status"] == "CONTROL_AMBIGUOUS"
+    assert gui_env["wb"].uia_set_calls == []
+
+
+@pytest.mark.asyncio
+async def test_plugin_control_set_reports_failed_readback_with_evidence(
+    gui_env, monkeypatch
+) -> None:
+    control = UIElementInfo(
+        name="Output",
+        control_type="Slider",
+        automation_id="output",
+        class_name="Slider",
+        rect=WindowRect(300, 200, 30, 30),
+    )
+    _plugin_window(gui_env, [control])
+    gui_env["wb"].ignore_uia_set = True
+    _native_plugin_params(monkeypatch)
+
+    res = await _call(
+        "fl_gui_set_plugin_control",
+        {
+            "plugin_name": "Vital",
+            "control_name": "Output",
+            "value": 0.75,
+            "track": 0,
+            "slot": -1,
+            "confirmed": True,
+        },
+    )
+
+    assert res["ok"] is False
+    assert res["status"] == "VERIFICATION_FAILED"
+    assert res["verification"]["verified"] is False
+    assert res["result"]["before"]["range_value"] == 0.25
+    assert res["result"]["after"]["range_value"] == 0.25
+
+
+@pytest.mark.asyncio
+async def test_plugin_control_set_stops_for_dialog_wrong_window_and_native_param(
+    gui_env, monkeypatch
+) -> None:
+    control = UIElementInfo(
+        name="Gain",
+        control_type="Slider",
+        automation_id="gain",
+        class_name="Slider",
+        rect=WindowRect(300, 200, 30, 30),
+    )
+    _plugin_window(gui_env, [control])
+    args = {
+        "plugin_name": "Vital",
+        "control_name": "Gain",
+        "value": 0.75,
+        "track": 0,
+        "slot": -1,
+        "confirmed": True,
+    }
+
+    _native_plugin_params(monkeypatch)
+    gui_env["wb"].secondary.append(
+        WindowInfo(
+            hwnd=102,
+            pid=4242,
+            title="Unexpected confirmation",
+            class_name="TMessageForm",
+            rect=WindowRect(300, 200, 200, 100),
+            owner_hwnd=100,
+        )
+    )
+    dialog = await _call("fl_gui_set_plugin_control", args)
+    assert dialog["status"] == "UNEXPECTED_WINDOW"
+    assert gui_env["wb"].uia_set_calls == []
+    gui_env["wb"].secondary.pop()
+
+    wrong_window = await _call(
+        "fl_gui_set_plugin_control", {**args, "window_hwnd": 999}
+    )
+    assert wrong_window["status"] == "PLUGIN_WINDOW_NOT_FOUND"
+
+    _native_plugin_params(monkeypatch, [{"i": 0, "name": "Gain"}])
+    native = await _call("fl_gui_set_plugin_control", args)
+    assert native["status"] == "NATIVE_CONTROL_AVAILABLE"
+    assert gui_env["wb"].uia_set_calls == []
+
+
+@pytest.mark.asyncio
+async def test_plugin_control_set_requires_confirmation_and_supports_dry_run(
+    gui_env, monkeypatch
+) -> None:
+    _plugin_window(gui_env, [])
+    _native_plugin_params(monkeypatch)
+    args = {
+        "plugin_name": "Vital",
+        "control_name": "Gain",
+        "value": 0.75,
+        "track": 0,
+        "slot": -1,
+    }
+
+    blocked = await _call("fl_gui_set_plugin_control", args)
+    assert blocked["status"] == "CONFIRMATION_REQUIRED"
+    assert blocked["result"]["dry_run_available"] is True
+    assert gui_env["wb"].uia_set_calls == []
+    assert gui_env["ib"].events == []
+
+    dry = await _call("fl_gui_set_plugin_control", {**args, "dry_run": True})
+    assert dry["ok"] is True
+    assert dry["status"] == "DRY_RUN"
+    assert dry["verification"]["verified"] is False
+    assert dry["result"]["planned"]["no_gui_input_sent"] is True
+    assert gui_env["wb"].uia_set_calls == []
+
+
+@pytest.mark.asyncio
+async def test_plugin_control_set_respects_focus_and_cancellation_guards(
+    gui_env, monkeypatch
+) -> None:
+    control = UIElementInfo(
+        name="Output",
+        control_type="Slider",
+        automation_id="output",
+        class_name="Slider",
+        rect=WindowRect(300, 200, 30, 30),
+    )
+    _plugin_window(gui_env, [control])
+    _native_plugin_params(monkeypatch)
+    args = {
+        "plugin_name": "Vital",
+        "control_name": "Output",
+        "value": 0.75,
+        "track": 0,
+        "slot": -1,
+        "confirmed": True,
+    }
+
+    gui_env["wb"].fg_hwnd = 999
+    wrong_focus = await _call("fl_gui_set_plugin_control", args)
+    assert wrong_focus["status"] == "FOCUS_FAILED"
+    assert gui_env["wb"].uia_set_calls == []
+
+    gui_env["wb"].fg_hwnd = 101
+    gui_env["engine"].input.cancel()
+    cancelled = await _call("fl_gui_set_plugin_control", args)
+    assert cancelled["status"] == "OPERATION_CANCELLED"
+    assert gui_env["wb"].uia_set_calls == []
+
+
+@pytest.mark.asyncio
+async def test_plugin_control_set_requires_reported_range_and_allows_native_fallback(
+    gui_env, monkeypatch
+) -> None:
+    control = UIElementInfo(
+        name="Gain",
+        control_type="Slider",
+        automation_id="gain",
+        class_name="Slider",
+        rect=WindowRect(300, 200, 30, 30),
+    )
+    _plugin_window(gui_env, [control])
+    _native_plugin_params(monkeypatch, [{"i": 0, "name": "Gain"}])
+
+    failed_native = await _call(
+        "fl_gui_set_plugin_control",
+        {
+            "plugin_name": "Vital",
+            "control_name": "Gain",
+            "value": 0.75,
+            "track": 0,
+            "slot": -1,
+            "confirmed": True,
+            "native_attempt_failed": True,
+        },
+    )
+    assert failed_native["ok"] is True
+    assert failed_native["result"]["native_fallback"] is True
+
+    gui_env["wb"].uia_states[("Gain", "gain")] = UIAControlState(
+        value="unknown",
+        is_read_only=False,
+    )
+    _native_plugin_params(monkeypatch)
+    unverifiable = await _call(
+        "fl_gui_set_plugin_control",
+        {
+            "plugin_name": "Vital",
+            "control_name": "Gain",
+            "value": 0.75,
+            "track": 0,
+            "slot": -1,
+            "confirmed": True,
+        },
+    )
+    assert unverifiable["status"] == "CONTROL_VALUE_UNVERIFIABLE"
+
+    gui_env["wb"].uia_states[("Gain", "gain")] = UIAControlState(
+        value="0.75",
+        range_value=0.75,
+        minimum=0.0,
+        maximum=1.0,
+        is_read_only=False,
+    )
+    _native_plugin_params(monkeypatch)
+    out_of_range = await _call(
+        "fl_gui_set_plugin_control",
+        {
+            "plugin_name": "Vital",
+            "control_name": "Gain",
+            "value": 1.5,
+            "track": 0,
+            "slot": -1,
+            "confirmed": True,
+        },
+    )
+    assert out_of_range["status"] == "CONTROL_VALUE_OUT_OF_RANGE"
 
 @pytest.mark.asyncio
 async def test_window_info_focus_and_screenshot(gui_env) -> None:

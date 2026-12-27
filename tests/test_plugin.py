@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from fl_studio_mcp import protocol
+from fl_studio_mcp.connection import FLCommandFailed, fetch_all_pages
 from fl_studio_mcp.tools.plugin import ParamNotFound, resolve_param_index
 
 PARAMS = [
@@ -79,3 +80,48 @@ def test_paginated_param_list_is_fetched():
     idx, name = resolve_param_index(b, 1, 0, "Q")
     assert (idx, name) == (9, "Q")
     assert len(b.calls_to(protocol.CMD_PLUGIN_GET_PARAMS)) == 2
+
+
+def test_fetch_all_pages_allows_empty_page_when_cursor_advances():
+    from tests.conftest import FakeBridge
+
+    bridge = FakeBridge({
+        "plugin_get_params": [
+            {"total": 400, "start": 0, "next_start": 150, "params": []},
+            {"total": 400, "start": 150, "next_start": None,
+             "params": [{"i": 151, "name": "ENV1 Attack", "v": 0.0}]},
+        ]
+    })
+
+    result = fetch_all_pages(
+        bridge,
+        "plugin_get_params",
+        "params",
+        {"track": 5, "slot": -1},
+    )
+
+    assert result == {
+        "total": 400,
+        "params": [{"i": 151, "name": "ENV1 Attack", "v": 0.0}],
+    }
+    assert [params["start"] for params in bridge.calls_to("plugin_get_params")] == [
+        0,
+        150,
+    ]
+
+
+def test_fetch_all_pages_reports_repeated_cursor_details():
+    from tests.conftest import FakeBridge
+
+    bridge = FakeBridge({
+        "plugin_get_params": [
+            {"total": 400, "start": 0, "next_start": 100, "params": []},
+            {"total": 400, "start": 100, "next_start": 100, "params": []},
+        ]
+    })
+
+    with pytest.raises(
+        FLCommandFailed,
+        match=r"start=100, next_start=100, total=400, params_count=0",
+    ):
+        fetch_all_pages(bridge, "plugin_get_params", "params", {"track": 5, "slot": -1})

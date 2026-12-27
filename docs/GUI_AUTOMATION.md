@@ -1,4 +1,4 @@
-# GUI Automation Engine (Fases 1-2)
+# GUI Automation Engine (Fases 1-3)
 
 Motor de automatización gráfica verificable para **FL Studio AI** sobre Windows, diseñado como complemento al control nativo MIDI SysEx cuando la API oficial de FL Studio no expone una operación.
 
@@ -41,6 +41,8 @@ src/fl_studio_mcp/
 - `fl_gui_move_mouse`, `fl_gui_scroll`, `fl_gui_press_key`, `fl_gui_hotkey`, `fl_gui_type_text`: acciones protegidas contra pérdida de foco, diálogos modales, coordenadas fuera de ventana y atajos destructivos sin confirmación (`confirmed=True`).
 - `fl_gui_load_plugin`: valida el plugin contra la base instalada, abre el Plugin Picker (`F8`), busca por nombre exacto y verifica visual/nativamente cuando es posible. Requiere `confirmed=True`.
 - `fl_gui_load_preset`: valida el preset en carpetas FL/Serum, localiza el plugin y el menú visible de presets, selecciona el resultado exacto y reporta verificación visual/nativa por separado. Requiere `confirmed=True`.
+- `fl_gui_inspect_plugin_controls`: enumera controles UIA visibles de una ventana secundaria cuyo título identifica de forma exacta al plugin. Para parámetros nativos, usa primero `fl_plugin_get_params` o `fl_plugin_find_params`.
+- `fl_gui_set_plugin_control`: alternativa de último recurso para un control UIA único que exponga `RangeValue`, su valor actual y sus límites. Comprueba el plugin/slot nativo, requiere `confirmed=True` y verifica el valor con una lectura UIA independiente después de escribirlo. `dry_run=True` no envía entrada ni modifica el proyecto.
 - `fl_gui_verify_workflow`: ejecuta el flujo de verificación end-to-end de la Fase 1.
 
 ## Instalación en Windows
@@ -95,3 +97,55 @@ nativa no pudo confirmar el resultado. No ejecuta carga destructiva ni pisa
 proyectos sin confirmación. Al cargar plugins, solo permite temporalmente la
 ventana `TPlugListForm` que abre F8; cualquier otro diálogo inesperado sigue
 bloqueando la interacción.
+
+## Fase 3: controles de parámetros UIA
+
+El control nativo sigue siendo la ruta preferida: consulta con
+`fl_plugin_get_params` / `fl_plugin_find_params` y escribe con
+`fl_plugin_set_param`, que verifica mediante lectura nativa. La inspección y
+escritura GUI solo cubren controles accesibles que la API nativa no expone o
+cuyo intento nativo falló.
+
+`fl_gui_inspect_plugin_controls` requiere el nombre exacto de la ventana del
+plugin y opcionalmente su `window_hwnd` de `fl_gui_get_window_info`. Devuelve
+nombre, tipo, identificador UIA, geometría visible y el estado/rango que UIA
+pueda leer. Si hay varias ventanas candidatas, indica la ambigüedad; no
+selecciona la primera. No interpreta knobs dibujados a medida ni convierte OCR
+en una escala de parámetro.
+
+`fl_gui_set_plugin_control` requiere `plugin_name`, `control_name`, `track` y
+`slot` para comprobar que la ventana y el plugin nativo coinciden. El nombre
+del control debe ser una coincidencia visible exacta y única; solo admite un
+control UIA `RangeValue` con lectura, límites finitos y escritura habilitada.
+El valor debe estar dentro de esos límites publicados. Si el mismo nombre está
+expuesto por el control nativo, la herramienta recomienda
+`fl_plugin_set_param`; solo se permite probar UIA para ese control con
+`native_attempt_failed=True` después de que ese intento nativo haya fallado.
+Cada escritura exige `confirmed=True`. Sin confirmación devuelve
+`CONFIRMATION_REQUIRED` y el plan; `dry_run=True` devuelve `DRY_RUN` y nunca
+envía entrada a FL Studio. No se informa éxito sin lectura UIA posterior
+coincidente; controles ausentes, ambiguos, no editables, sin rango comprobable,
+ventanas no coincidentes o diálogos inesperados detienen la operación.
+
+### Validación manual de Fase 3 (Windows + FL Studio)
+
+Las pruebas automatizadas usan dobles y no requieren FL Studio. Para validar
+el proveedor UIA de un plugin real:
+
+1. Abre un proyecto de prueba y una ventana de plugin conocida; cierra los
+   diálogos modales.
+2. Ejecuta `fl_gui_get_window_info` y confirma el título/HWND del plugin.
+3. Ejecuta primero `fl_plugin_get_params`; si el control es nativo, usa
+   `fl_plugin_set_param` y comprueba su lectura verificada.
+4. Para un control no expuesto (o tras un fallo nativo), ejecuta
+   `fl_gui_inspect_plugin_controls`. Si no aparece como control UIA o no
+   presenta un rango legible, no intentes automatizarlo.
+5. Llama a `fl_gui_set_plugin_control` con `dry_run=true`; comprueba que no
+   cambia el estado. Después de confirmar explícitamente el cambio, repite con
+   `confirmed=true` y, si corresponde, `native_attempt_failed=true`.
+6. Comprueba que `before`, `after` y `verification.verified` coinciden con el
+   valor real del plugin. Repite con un valor fuera del rango y un diálogo
+   abierto: ambos deben fallar sin cambiar el control.
+
+La integración con FL Studio/plugin real no se considera validada hasta
+completar esos pasos en una sesión interactiva de Windows.

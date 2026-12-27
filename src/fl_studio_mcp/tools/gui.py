@@ -15,6 +15,10 @@ from ..engines.gui import GUIEngine, create_gui_engine
 from ..engines.gui.exceptions import GUIError, InputGuardError, OCRError, WindowNotFoundError
 from ..engines.gui.models import GUIActionResult, VerificationResult, WindowRect
 from ..engines.gui.workflows.health_check import run_basic_fl_verification
+from ..engines.gui.workflows.plugin_controls import (
+    inspect_plugin_controls,
+    set_plugin_control,
+)
 from ..engines.gui.workflows.plugin_loader import load_plugin_from_picker
 from ..engines.gui.workflows.preset_loader import load_preset_from_plugin
 from ..music.plugin_library import list_installed
@@ -941,6 +945,87 @@ def register(mcp: FastMCP) -> None:
                 "state did not confirm the exact preset."
             ]
         return res
+
+    @mcp.tool(annotations={"title": "GUI: inspect plugin controls", **_RO})
+    def fl_gui_inspect_plugin_controls(
+        plugin_name: Annotated[
+            str, Field(min_length=1, description="Exact FL Studio plugin window title.")
+        ],
+        window_hwnd: Annotated[
+            int | None, Field(ge=1, description="Optional HWND from fl_gui_get_window_info.")
+        ] = None,
+    ) -> dict:
+        """List visible UI Automation controls in one unambiguous plugin window.
+
+        Prefer fl_plugin_get_params/fl_plugin_find_params for native plugin
+        parameters. This tool is for controls not exposed by the native API;
+        custom-drawn controls absent from UI Automation are not guessed.
+        """
+        return inspect_plugin_controls(
+            get_gui_engine(), plugin_name=plugin_name, window_hwnd=window_hwnd
+        )
+
+    @mcp.tool(
+        annotations={
+            "title": "GUI: set a plugin control",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        }
+    )
+    def fl_gui_set_plugin_control(
+        plugin_name: Annotated[
+            str, Field(min_length=1, description="Exact FL Studio plugin window title.")
+        ],
+        control_name: Annotated[
+            str, Field(min_length=1, description="Exact visible UI Automation control name.")
+        ],
+        value: Annotated[
+            float, Field(allow_inf_nan=False, description="Value inside the UIA-reported range.")
+        ],
+        track: Annotated[int, Field(ge=0, description="Native plugin track/channel index.")],
+        slot: Annotated[
+            int,
+            Field(ge=-1, le=9, description="Effect slot 0-9 or generator slot -1."),
+        ],
+        window_hwnd: Annotated[
+            int | None, Field(ge=1, description="Optional exact plugin HWND.")
+        ] = None,
+        native_attempt_failed: Annotated[
+            bool,
+            Field(
+                description=(
+                    "Set true only after fl_plugin_set_param was attempted and failed; "
+                    "required to use GUI for a control already exposed natively."
+                )
+            ),
+        ] = False,
+        confirmed: Annotated[
+            bool, Field(description="Explicit approval to modify the open project.")
+        ] = False,
+        dry_run: Annotated[
+            bool, Field(description="Describe the planned operation without GUI/project changes.")
+        ] = False,
+    ) -> dict:
+        """Change one accessible, bounded UIA RangeValue control and verify readback.
+
+        Native parameters are routed to fl_plugin_set_param unless the caller
+        explicitly reports that its native write failed. This action never
+        clicks or guesses knob scales and requires confirmed=True.
+        """
+        return set_plugin_control(
+            get_gui_engine(),
+            plugin_name=plugin_name,
+            control_name=control_name,
+            value=value,
+            track=track,
+            slot=slot,
+            window_hwnd=window_hwnd,
+            native_attempt_failed=native_attempt_failed,
+            confirmed=confirmed,
+            dry_run=dry_run or safety.is_dry_run(),
+        )
 
     @mcp.tool(annotations={"title": "GUI: run Phase 1 verification workflow", **_UI_ACT})
     def fl_gui_verify_workflow(

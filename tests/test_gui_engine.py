@@ -561,7 +561,7 @@ def test_preset_workflow_dry_run(tmp_path: Path) -> None:
     assert ib.events == []
 
 
-def test_preset_workflow_searches_and_clicks_exact_result(tmp_path: Path) -> None:
+def test_preset_workflow_uses_partial_ocr_match_and_selects_it(tmp_path: Path) -> None:
     base = Image.new("RGB", (1200, 800), (20, 24, 30))
     changed = Image.fromarray(
         np.ascontiguousarray(
@@ -587,7 +587,11 @@ def test_preset_workflow_searches_and_clicks_exact_result(tmp_path: Path) -> Non
     cb = FakeCaptureBackend(frames=[base, changed, changed])
     ob = FakeOCRBackend([
         ([(800.0, 400.0), (900.0, 400.0), (900.0, 440.0), (800.0, 440.0)], "Preset", 0.96),
-        ([(400.0, 200.0), (600.0, 200.0), (600.0, 240.0), (400.0, 240.0)], "Bright Pluck", 0.95),
+        (
+            [(400.0, 200.0), (600.0, 200.0), (600.0, 240.0), (400.0, 240.0)],
+            "Bright Pluck Factory",
+            0.95,
+        ),
     ])
     engine = create_gui_engine(
         config=_make_config(tmp_path),
@@ -606,12 +610,22 @@ def test_preset_workflow_searches_and_clicks_exact_result(tmp_path: Path) -> Non
     )
     assert res["ok"] is True
     assert res["status"] == "OK"
-    assert res["result"]["matched_text"] == "Bright Pluck"
+    assert res["result"]["matched_text"] == "Bright Pluck Factory"
     assert ("type_text", "Bright Pluck") in ib.events
     assert ("press_key", "enter") in ib.events
 
 
-def test_plugin_picker_workflow_searches_and_clicks_exact_result(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("picker_text", "expected_status"),
+    [
+        ("Fruity Reeverb 2", "OK"),
+        ("Fruity Reeverb2", "OK"),
+        ("Effects", "PLUGIN_RESULT_NOT_FOUND"),
+    ],
+)
+def test_plugin_picker_searches_its_window_and_reports_misses(
+    tmp_path: Path, picker_text: str, expected_status: str
+) -> None:
     base = Image.new("RGB", (1200, 800), (20, 24, 30))
     picker = Image.new("RGB", (1200, 800), (35, 39, 45))
     selected = Image.fromarray(
@@ -641,26 +655,65 @@ def test_plugin_picker_workflow_searches_and_clicks_exact_result(tmp_path: Path)
 
     ib = FakeInputBackend(on_action=open_plugin_picker)
     cb = FakeCaptureBackend(frames=[base, picker, selected, selected])
-    ob = FakeOCRBackend([
-        ([(400.0, 200.0), (520.0, 200.0), (520.0, 240.0), (400.0, 240.0)], "Vital", 0.96),
-    ])
+
+    class WindowAwareOCRBackend:
+        name = "window_aware_fake"
+
+        def recognize(self, image):
+            if image.shape[:2] == (1600, 2400):
+                return [
+                    (
+                        [(20.0, 20.0), (180.0, 20.0), (180.0, 60.0), (20.0, 60.0)],
+                        "FL Studio",
+                        0.96,
+                    )
+                ]
+            return [
+                (
+                    [(400.0, 200.0), (520.0, 200.0), (520.0, 240.0), (400.0, 240.0)],
+                    picker_text,
+                    0.96,
+                )
+            ]
+
     engine = create_gui_engine(
         config=_make_config(tmp_path),
         window_backend=wb,
         input_backend=ib,
         capture_backend=cb,
-        ocr_backend=ob,
+        ocr_backend=WindowAwareOCRBackend(),
     )
+    dialog_scopes: list[set[int]] = []
+    for method_name in ("click", "press_key", "type_text"):
+        original = getattr(engine.input, method_name)
+
+        def record_dialog_scope(*args, _original=original, **kwargs):
+            scope = kwargs.get("allowed_dialog_hwnds")
+            if scope is not None:
+                dialog_scopes.append(scope)
+            return _original(*args, **kwargs)
+
+        setattr(engine.input, method_name, record_dialog_scope)
 
     res = load_plugin_from_picker(
         engine,
-        name="Vital",
+        name="Fruity Reeverb 2",
         confirmed=True,
         timeout_s=0.5,
     )
-    assert res["ok"] is True
-    assert res["status"] == "OK"
-    assert res["result"]["matched_text"] == "Vital"
+    assert res["status"] == expected_status
     assert ("press_key", "f8") in ib.events
-    assert ("type_text", "Vital") in ib.events
-    assert ("click", 330, 160, "left", 1) in ib.events
+    assert ("type_text", "Fruity Reeverb 2") in ib.events
+    assert cb.calls[1:3] == [
+        WindowRect(300, 180, 600, 500),
+        WindowRect(300, 180, 600, 500),
+    ]
+    if expected_status == "OK":
+        assert res["ok"] is True
+        assert res["result"]["matched_text"] == picker_text
+        assert ("click", 530, 290, "left", 1) in ib.events
+        assert dialog_scopes == [{303}, {303}, {303}]
+    else:
+        assert res["ok"] is False
+        assert res["result"]["visible_ocr_text"] == ["Effects"]
+        assert res["result"]["picker_window"]["hwnd"] == 303

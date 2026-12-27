@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 - Add guarded UI Automation inspection and setting for plugin controls that the native parameter API cannot reliably control; writes require confirmation, a UIA-reported range, and verified readback.
+- Refactor Phase 2 GUI plugin/preset selection to share OCR and visual verification, capture the Plugin Picker directly, and report OCR details when a plugin result is not recognized.
 - Add guarded GUI workflows for loading installed plugins and catalogued FL Studio/Serum presets, with explicit confirmation and verification reporting.
 - Run the automated suite with a 90% global coverage gate in CI, and add an opt-in GUI smoke workflow for an interactive self-hosted Windows runner.
 - Attach built wheel and source archives to GitHub Releases instead of publishing them to PyPI or the MCP Registry.

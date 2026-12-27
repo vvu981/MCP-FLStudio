@@ -11,10 +11,11 @@ from .config import GUIConfig
 from .exceptions import (
     DependencyMissingError,
     FocusError,
+    InputGuardError,
     UnsupportedPlatformError,
     WindowNotFoundError,
 )
-from .models import UIElementInfo, WindowInfo, WindowRect
+from .models import UIAControlState, UIElementInfo, WindowInfo, WindowRect
 from .protocols import WindowBackend
 
 logger = logging.getLogger(__name__)
@@ -250,6 +251,108 @@ class Win32WindowBackend:
                 continue
         return results
 
+    def _find_uia_wrapper(self, hwnd: int, *, name: str, automation_id: str) -> Any:
+        try:
+            from pywinauto import Desktop
+        except ImportError as exc:
+            raise DependencyMissingError(
+                "pywinauto is required for Windows UI Automation control access. "
+                "Install with: pip install -e '.[gui]'"
+            ) from exc
+
+        try:
+            root = Desktop(backend="uia").window(handle=hwnd)
+            matches = []
+            for item in root.descendants():
+                info = item.element_info
+                if (
+                    str(info.name or "") == name
+                    and str(info.automation_id or "") == automation_id
+                ):
+                    matches.append(item)
+        except Exception as exc:
+            raise InputGuardError(
+                f"Could not inspect UI Automation control {name!r}: {exc}",
+                code="UIA_INSPECTION_FAILED",
+            ) from exc
+
+        if not matches:
+            raise InputGuardError(
+                f"UI Automation control {name!r} is no longer available.",
+                code="CONTROL_NOT_FOUND",
+            )
+        if len(matches) != 1:
+            raise InputGuardError(
+                f"UI Automation control {name!r} is ambiguous "
+                f"({len(matches)} exact matches).",
+                code="CONTROL_AMBIGUOUS",
+            )
+        return matches[0]
+
+    def get_uia_control_state(
+        self, hwnd: int, *, name: str, automation_id: str
+    ) -> UIAControlState:
+        """Read a uniquely identified UIA control without inferring its scale."""
+        item = self._find_uia_wrapper(
+            hwnd, name=name, automation_id=automation_id
+        )
+
+        try:
+            pattern = item.iface_range_value
+            current = float(pattern.CurrentValue)
+            minimum = float(pattern.Minimum)
+            maximum = float(pattern.Maximum)
+            return UIAControlState(
+                value=str(current),
+                range_value=current,
+                minimum=minimum,
+                maximum=maximum,
+                is_read_only=bool(pattern.IsReadOnly),
+            )
+        except Exception:
+            logger.debug(
+                "UIA control %r does not expose a readable RangeValue pattern",
+                name,
+                exc_info=True,
+            )
+
+        try:
+            pattern = item.iface_value
+            return UIAControlState(
+                value=str(pattern.CurrentValue),
+                is_read_only=bool(pattern.CurrentIsReadOnly),
+            )
+        except Exception:
+            logger.debug(
+                "UIA control %r does not expose a readable Value pattern",
+                name,
+                exc_info=True,
+            )
+            return UIAControlState()
+
+    def set_uia_range_value(
+        self, hwnd: int, *, name: str, automation_id: str, value: float
+    ) -> None:
+        """Set a UIA RangeValue control; callers must verify with a fresh read."""
+        item = self._find_uia_wrapper(
+            hwnd, name=name, automation_id=automation_id
+        )
+        try:
+            pattern = item.iface_range_value
+            if bool(pattern.IsReadOnly):
+                raise InputGuardError(
+                    f"UI Automation control {name!r} is read-only.",
+                    code="CONTROL_READ_ONLY",
+                )
+            pattern.SetValue(value)
+        except InputGuardError:
+            raise
+        except Exception as exc:
+            raise InputGuardError(
+                f"Could not set UI Automation range control {name!r}: {exc}",
+                code="CONTROL_SET_FAILED",
+            ) from exc
+
 
 class WindowManager:
     """High-level manager for FL Studio main window, focus, and child/modal dialogs."""
@@ -387,4 +490,20 @@ class WindowManager:
             title=title,
             control_type=control_type,
             max_elements=max_elements,
+        )
+
+    def get_uia_control_state(
+        self, hwnd: int, *, name: str, automation_id: str
+    ) -> UIAControlState:
+        """Read the value pattern of a uniquely identified UIA control."""
+        return self.backend.get_uia_control_state(
+            hwnd, name=name, automation_id=automation_id
+        )
+
+    def set_uia_range_value(
+        self, hwnd: int, *, name: str, automation_id: str, value: float
+    ) -> None:
+        """Set a uniquely identified control that exposes UIA RangeValue."""
+        self.backend.set_uia_range_value(
+            hwnd, name=name, automation_id=automation_id, value=value
         )

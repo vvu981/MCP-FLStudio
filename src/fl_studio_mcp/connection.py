@@ -734,8 +734,15 @@ def fetch_all_pages(bridge, command, list_key, params=None, *, max_pages=500):
         nxt = resp.get("next_start")
         if nxt is None:
             break
-        if int(nxt) <= start or not chunk:
-            raise FLCommandFailed("Pagination made no forward progress", code="invalid_page")
+        # A page may scan a range containing only unnamed/unused parameter
+        # indices. Its list can be empty while the controller cursor advances.
+        if int(nxt) <= start:
+            raise FLCommandFailed(
+                "Pagination made no forward progress for %r: start=%d, next_start=%r, "
+                "total=%r, %s_count=%d"
+                % (command, start, nxt, total, list_key, len(chunk)),
+                code="invalid_page",
+            )
         start = int(nxt)
     else:
         raise FLCommandFailed("Pagination exceeded the page limit", code="incomplete_list")

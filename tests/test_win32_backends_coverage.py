@@ -19,7 +19,7 @@ from fl_studio_mcp.engines.gui.exceptions import (
     WindowMinimizedError,
     WindowNotFoundError,
 )
-from fl_studio_mcp.engines.gui.models import WindowInfo, WindowRect
+from fl_studio_mcp.engines.gui.models import UIAControlState, WindowInfo, WindowRect
 
 
 class _User32:
@@ -232,6 +232,125 @@ def test_window_backend_reports_missing_uia_dependency(monkeypatch):
     backend = wm.Win32WindowBackend.__new__(wm.Win32WindowBackend)
     with pytest.raises(DependencyMissingError, match="pywinauto is required"):
         backend.find_uia_elements(42)
+
+
+def test_window_backend_reads_and_sets_exact_uia_range_control(monkeypatch):
+    class Element:
+        def __init__(self):
+            self.element_info = types.SimpleNamespace(name="Gain", automation_id="gain")
+            self.value = 0.25
+            self.iface_range_value = types.SimpleNamespace(
+                IsReadOnly=False,
+                Minimum=0.0,
+                Maximum=1.0,
+                SetValue=self.set_value,
+            )
+            self.iface_range_value.__dict__["CurrentValue"] = self.value
+
+        def set_value(self, value):
+            self.value = value
+            self.iface_range_value.CurrentValue = value
+
+    element = Element()
+
+    class Root:
+        def descendants(self):
+            return [element]
+
+    class Desktop:
+        def __init__(self, **_kwargs):
+            pass
+
+        def window(self, **_kwargs):
+            return Root()
+
+    pywinauto = types.ModuleType("pywinauto")
+    pywinauto.Desktop = Desktop
+    monkeypatch.setitem(sys.modules, "pywinauto", pywinauto)
+    backend = wm.Win32WindowBackend.__new__(wm.Win32WindowBackend)
+
+    state = backend.get_uia_control_state(42, name="Gain", automation_id="gain")
+    assert state == UIAControlState(
+        value="0.25",
+        range_value=0.25,
+        minimum=0.0,
+        maximum=1.0,
+        is_read_only=False,
+    )
+    backend.set_uia_range_value(42, name="Gain", automation_id="gain", value=0.75)
+    assert backend.get_uia_control_state(42, name="Gain", automation_id="gain").range_value == 0.75
+
+
+def test_window_backend_rejects_ambiguous_uia_control_and_readonly_range(monkeypatch):
+    class Element:
+        element_info = types.SimpleNamespace(name="Gain", automation_id="")
+        iface_range_value = types.SimpleNamespace(
+            CurrentValue=0.25, Minimum=0.0, Maximum=1.0, IsReadOnly=True
+        )
+
+    class Root:
+        def descendants(self):
+            return [Element(), Element()]
+
+    class Desktop:
+        def __init__(self, **_kwargs):
+            pass
+
+        def window(self, **_kwargs):
+            return Root()
+
+    pywinauto = types.ModuleType("pywinauto")
+    pywinauto.Desktop = Desktop
+    monkeypatch.setitem(sys.modules, "pywinauto", pywinauto)
+    backend = wm.Win32WindowBackend.__new__(wm.Win32WindowBackend)
+
+    with pytest.raises(InputGuardError, match="ambiguous"):
+        backend.get_uia_control_state(42, name="Gain", automation_id="")
+    with pytest.raises(InputGuardError, match="ambiguous"):
+        backend.set_uia_range_value(42, name="Gain", automation_id="", value=0.75)
+
+    class ReadonlyRoot:
+        def descendants(self):
+            return [Element()]
+
+    class ReadonlyDesktop(Desktop):
+        def window(self, **_kwargs):
+            return ReadonlyRoot()
+
+    pywinauto.Desktop = ReadonlyDesktop
+    with pytest.raises(InputGuardError, match="read-only"):
+        backend.set_uia_range_value(42, name="Gain", automation_id="", value=0.75)
+
+
+def test_window_backend_reads_value_pattern_without_inventing_range(monkeypatch):
+    class Element:
+        element_info = types.SimpleNamespace(name="Mode", automation_id="mode")
+        iface_value = types.SimpleNamespace(
+            CurrentValue="Stereo",
+            CurrentIsReadOnly=True,
+        )
+
+    class Root:
+        def descendants(self):
+            return [Element()]
+
+    class Desktop:
+        def __init__(self, **_kwargs):
+            pass
+
+        def window(self, **_kwargs):
+            return Root()
+
+    pywinauto = types.ModuleType("pywinauto")
+    pywinauto.Desktop = Desktop
+    monkeypatch.setitem(sys.modules, "pywinauto", pywinauto)
+    backend = wm.Win32WindowBackend.__new__(wm.Win32WindowBackend)
+
+    state = backend.get_uia_control_state(42, name="Mode", automation_id="mode")
+    assert state.value == "Stereo"
+    assert state.supports_range_value is False
+    with pytest.raises(InputGuardError, match="no longer available"):
+        backend.get_uia_control_state(42, name="Missing", automation_id="")
 
 
 def test_window_manager_high_level_foreground_and_list_paths():

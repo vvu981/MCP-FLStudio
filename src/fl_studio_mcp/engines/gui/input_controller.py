@@ -6,7 +6,8 @@ import logging
 import sys
 import threading
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from .config import GUIConfig
 from .exceptions import (

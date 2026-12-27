@@ -24,6 +24,8 @@ from fl_studio_mcp.engines.gui.exceptions import (
 )
 from fl_studio_mcp.engines.gui.models import UIElementInfo, WindowInfo, WindowRect
 from fl_studio_mcp.engines.gui.workflows.health_check import run_basic_fl_verification
+from fl_studio_mcp.engines.gui.workflows.plugin_loader import load_plugin_from_picker
+from fl_studio_mcp.engines.gui.workflows.preset_loader import load_preset_from_plugin
 
 
 class FakeWindowBackend:
@@ -433,3 +435,180 @@ def test_workflow_fails_cleanly_if_screen_unchanged(tmp_path: Path) -> None:
     res = run_basic_fl_verification(engine, timeout_s=0.05, save_evidence=False)
     assert res.ok is False
     assert res.status == "VERIFICATION_FAILED"
+
+
+def test_plugin_picker_workflow_requires_confirmation(tmp_path: Path) -> None:
+    wb = FakeWindowBackend(fl_present=True, fg_hwnd=100)
+    ib = FakeInputBackend()
+    cb = FakeCaptureBackend()
+    engine = create_gui_engine(
+        config=_make_config(tmp_path),
+        window_backend=wb,
+        input_backend=ib,
+        capture_backend=cb,
+    )
+
+    res = load_plugin_from_picker(engine, name="Vital", confirmed=False)
+    assert res["ok"] is False
+    assert res["status"] == "CONFIRMATION_REQUIRED"
+    assert ib.events == []
+
+
+def test_plugin_picker_workflow_dry_run(tmp_path: Path) -> None:
+    wb = FakeWindowBackend(fl_present=True, fg_hwnd=100)
+    ib = FakeInputBackend()
+    cb = FakeCaptureBackend()
+    engine = create_gui_engine(
+        config=_make_config(tmp_path),
+        window_backend=wb,
+        input_backend=ib,
+        capture_backend=cb,
+    )
+
+    res = load_plugin_from_picker(
+        engine,
+        name="Vital",
+        confirmed=True,
+        dry_run=True,
+        timeout_s=0.5,
+    )
+    assert res["ok"] is True
+    assert res["status"] == "DRY_RUN"
+    assert res["verification"]["verified"] is False
+    assert ib.events == []
+
+
+def test_preset_workflow_requires_confirmation(tmp_path: Path) -> None:
+    wb = FakeWindowBackend(fl_present=True, fg_hwnd=100)
+    ib = FakeInputBackend()
+    cb = FakeCaptureBackend()
+    engine = create_gui_engine(
+        config=_make_config(tmp_path),
+        window_backend=wb,
+        input_backend=ib,
+        capture_backend=cb,
+    )
+
+    res = load_preset_from_plugin(
+        engine,
+        plugin_name="Vital",
+        preset_name="Bright Pluck",
+        confirmed=False,
+    )
+    assert res["ok"] is False
+    assert res["status"] == "CONFIRMATION_REQUIRED"
+    assert ib.events == []
+
+
+def test_preset_workflow_dry_run(tmp_path: Path) -> None:
+    wb = FakeWindowBackend(fl_present=True, fg_hwnd=100)
+    ib = FakeInputBackend()
+    cb = FakeCaptureBackend()
+    engine = create_gui_engine(
+        config=_make_config(tmp_path),
+        window_backend=wb,
+        input_backend=ib,
+        capture_backend=cb,
+    )
+
+    res = load_preset_from_plugin(
+        engine,
+        plugin_name="Vital",
+        preset_name="Bright Pluck",
+        confirmed=True,
+        dry_run=True,
+    )
+    assert res["ok"] is True
+    assert res["status"] == "DRY_RUN"
+    assert ib.events == []
+
+
+def test_preset_workflow_searches_and_clicks_exact_result(tmp_path: Path) -> None:
+    base = Image.new("RGB", (1200, 800), (20, 24, 30))
+    changed = Image.fromarray(
+        np.ascontiguousarray(
+            np.vstack([
+                np.full((400, 1200, 3), 35, dtype=np.uint8),
+                np.full((400, 1200, 3), 190, dtype=np.uint8),
+            ])
+        )
+    )
+    wb = FakeWindowBackend(fl_present=True, fg_hwnd=100)
+    wb.secondary.append(
+        WindowInfo(
+            hwnd=202,
+            pid=4242,
+            title="Vital",
+            class_name="TPluginForm",
+            rect=WindowRect(800, 200, 400, 500),
+            is_foreground=False,
+            owner_hwnd=100,
+        )
+    )
+    ib = FakeInputBackend()
+    cb = FakeCaptureBackend(frames=[base, changed, changed])
+    ob = FakeOCRBackend([
+        ([(800.0, 400.0), (900.0, 400.0), (900.0, 440.0), (800.0, 440.0)], "Preset", 0.96),
+        ([(400.0, 200.0), (600.0, 200.0), (600.0, 240.0), (400.0, 240.0)], "Bright Pluck", 0.95),
+    ])
+    engine = create_gui_engine(
+        config=_make_config(tmp_path),
+        window_backend=wb,
+        input_backend=ib,
+        capture_backend=cb,
+        ocr_backend=ob,
+    )
+
+    res = load_preset_from_plugin(
+        engine,
+        plugin_name="Vital",
+        preset_name="Bright Pluck",
+        confirmed=True,
+        timeout_s=0.5,
+    )
+    assert res["ok"] is True
+    assert res["status"] == "OK"
+    assert res["result"]["matched_text"] == "Bright Pluck"
+    assert ("type_text", "Bright Pluck") in ib.events
+    assert ("press_key", "enter") in ib.events
+
+
+def test_plugin_picker_workflow_searches_and_clicks_exact_result(tmp_path: Path) -> None:
+    base = Image.new("RGB", (1200, 800), (20, 24, 30))
+    picker = Image.new("RGB", (1200, 800), (35, 39, 45))
+    selected = Image.fromarray(
+        np.ascontiguousarray(
+            np.vstack(
+                [
+                    np.full((400, 1200, 3), 35, dtype=np.uint8),
+                    np.full((400, 1200, 3), 190, dtype=np.uint8),
+                ]
+            )
+        )
+    )
+    wb = FakeWindowBackend(fl_present=True, fg_hwnd=100)
+    ib = FakeInputBackend()
+    cb = FakeCaptureBackend(frames=[base, picker, selected, selected])
+    ob = FakeOCRBackend([
+        ([(400.0, 200.0), (520.0, 200.0), (520.0, 240.0), (400.0, 240.0)], "Vital", 0.96),
+    ])
+    engine = create_gui_engine(
+        config=_make_config(tmp_path),
+        window_backend=wb,
+        input_backend=ib,
+        capture_backend=cb,
+        ocr_backend=ob,
+    )
+
+    res = load_plugin_from_picker(
+        engine,
+        name="Vital",
+        confirmed=True,
+        timeout_s=0.5,
+    )
+    assert res["ok"] is True
+    assert res["status"] == "OK"
+    assert res["result"]["matched_text"] == "Vital"
+    assert ("press_key", "f8") in ib.events
+    assert ("type_text", "Vital") in ib.events
+    assert ("click", 330, 160, "left", 1) in ib.events

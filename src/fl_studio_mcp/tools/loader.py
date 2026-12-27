@@ -31,17 +31,26 @@ def describe_load_limitation(name: str, as_generator: bool) -> dict:
                    "to instantiate a plugin or add a channel/mixer insert "
                    "(verified on this build: channels/mixer/general expose zero "
                    "add/load/create/insert functions)."),
+        "native_api_supported": False,
+        "gui_alternative": "fl_gui_load_plugin",
         "drawbacks_of_ui_automation": [
-            "Brittle: simulating clicks/keystrokes to drive FL's plugin picker "
-            "depends on window layout, FL version, theme, and current screen "
-            "state -- it can misfire and load the WRONG plugin or nothing.",
-            "Not verifiable: the bridge can't confirm what actually got loaded.",
-            "Needs macOS Accessibility permission and FL frontmost.",
-            "So it is intentionally NOT performed automatically here.",
+            "Brittle: the workflow depends on FL window layout, theme, OCR "
+            "quality and visible plugin-picker results.",
+            "Requires Windows and FL Studio to remain foreground.",
+            "Loading changes the project and requires explicit confirmed=True.",
+            "Visual and native verification are reported separately; retry only "
+            "after inspecting the result.",
         ],
         "recommended": [
-            "Load '%s' manually into %s, then control it fully via the plugin "
-            "tools." % (name, where),
+            (
+                f"Use fl_gui_load_plugin(name={name!r}, "
+                f"as_generator={str(as_generator).lower()}, confirmed=True) "
+                "for an opt-in, catalog-checked GUI load."
+            ),
+            (
+                f"If GUI verification fails, load '{name}' manually into {where}, "
+                "then control it fully via the plugin tools."
+            ),
             "Or keep a TEMPLATE project with your go-to instruments/effects "
             "pre-loaded; the server controls everything in it immediately.",
         ],
@@ -84,8 +93,14 @@ def register(mcp: FastMCP) -> None:
                 else:
                     result["focus_attempt"] = {
                         "focused": False,
-                        "note": "focus attempt implemented for macOS only; bring FL forward manually",
+                        "note": (
+                            "focus attempt implemented for macOS only; "
+                            "bring FL forward manually"
+                        ),
                     }
             except Exception as e:
-                result["focus_attempt"] = {"focused": False, "note": "%s: %s" % (type(e).__name__, e)}
+                result["focus_attempt"] = {
+                    "focused": False,
+                    "note": f"{type(e).__name__}: {e}",
+                }
         return result

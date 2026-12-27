@@ -201,6 +201,8 @@ async def test_gui_tools_are_registered() -> None:
         "fl_gui_type_text",
         "fl_gui_scroll",
         "fl_gui_verify_workflow",
+        "fl_gui_load_plugin",
+        "fl_gui_load_preset",
     }
     assert expected.issubset(names)
 
@@ -282,6 +284,95 @@ async def test_keyboard_scroll_dry_run_and_destructive_guard(gui_env) -> None:
     )
     assert ok_scroll["ok"] is True
     assert gui_env["ib"].events[-1] == ("scroll", -3, 200, 150)
+
+
+@pytest.mark.asyncio
+async def test_load_plugin_catalog_confirmation_and_dry_run(
+    gui_env, monkeypatch, tmp_path: Path
+) -> None:
+    catalog = tmp_path / "installed"
+    generators = catalog / "Generators" / "VST"
+    generators.mkdir(parents=True)
+    (generators / "Vital.fst").write_text("", encoding="utf-8")
+    monkeypatch.setenv("FLSTUDIO_MCP_PLUGIN_DB", str(catalog))
+
+    blocked = await _call(
+        "fl_gui_load_plugin",
+        {"name": "Vital", "as_generator": True, "confirmed": False},
+    )
+    assert blocked["ok"] is False
+    assert blocked["status"] == "CONFIRMATION_REQUIRED"
+
+    safety.set_dry_run(True)
+    dry = await _call(
+        "fl_gui_load_plugin",
+        {"name": "Vital", "as_generator": True, "confirmed": True, "timeout_s": 2.0},
+    )
+    assert dry["ok"] is True
+    assert dry["status"] == "DRY_RUN"
+    assert gui_env["ib"].events == []
+    safety.set_dry_run(False)
+
+
+@pytest.mark.asyncio
+async def test_load_plugin_rejects_plugin_not_in_catalog(
+    gui_env, monkeypatch, tmp_path: Path
+) -> None:
+    catalog = tmp_path / "installed"
+    effects = catalog / "Effects" / "VST"
+    effects.mkdir(parents=True)
+    (effects / "FabFilter.fst").write_text("", encoding="utf-8")
+    monkeypatch.setenv("FLSTUDIO_MCP_PLUGIN_DB", str(catalog))
+
+    res = await _call(
+        "fl_gui_load_plugin",
+        {"name": "Unknown Synth", "as_generator": True, "confirmed": True},
+    )
+    assert res["ok"] is False
+    assert res["status"] == "PLUGIN_NOT_INSTALLED"
+
+
+@pytest.mark.asyncio
+async def test_load_preset_catalog_confirmation_and_dry_run(
+    gui_env, monkeypatch, tmp_path: Path
+) -> None:
+    serum = tmp_path / "Serum 2 Presets"
+    serum.mkdir()
+    (serum / "Bright Pluck.serumpreset").write_text("", encoding="utf-8")
+    monkeypatch.setenv("FLSTUDIO_MCP_SERUM_PRESETS", str(serum))
+
+    blocked = await _call(
+        "fl_gui_load_preset",
+        {"plugin_name": "Serum", "preset_name": "Bright Pluck", "confirmed": False},
+    )
+    assert blocked["ok"] is False
+    assert blocked["status"] == "CONFIRMATION_REQUIRED"
+
+    safety.set_dry_run(True)
+    dry = await _call(
+        "fl_gui_load_preset",
+        {"plugin_name": "Serum", "preset_name": "Bright Pluck", "confirmed": True},
+    )
+    assert dry["ok"] is True
+    assert dry["status"] == "DRY_RUN"
+    safety.set_dry_run(False)
+
+
+@pytest.mark.asyncio
+async def test_load_preset_rejects_preset_not_in_catalog(
+    gui_env, monkeypatch, tmp_path: Path
+) -> None:
+    serum = tmp_path / "Serum 2 Presets"
+    serum.mkdir()
+    (serum / "Warm Pad.serumpreset").write_text("", encoding="utf-8")
+    monkeypatch.setenv("FLSTUDIO_MCP_SERUM_PRESETS", str(serum))
+
+    res = await _call(
+        "fl_gui_load_preset",
+        {"plugin_name": "Serum", "preset_name": "Unknown Preset", "confirmed": True},
+    )
+    assert res["ok"] is False
+    assert res["status"] == "PRESET_NOT_IN_CATALOG"
 
 
 @pytest.mark.asyncio

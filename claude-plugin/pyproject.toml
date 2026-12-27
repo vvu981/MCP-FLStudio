@@ -11,4 +11,11 @@ dependencies = [
     # Transitive (fastmcp -> joserfc). Pinned only because the newest release
     # has no macOS Intel wheel and this plugin installs with --no-build.
     "cryptography==48.0.1",
+    "pyautogui==0.9.54; sys_platform == 'win32'",
+    "pygetwindow==0.0.9; sys_platform == 'win32'",
+    "pywinauto==0.6.9; sys_platform == 'win32'",
+    "opencv-python-headless>=4.9; sys_platform == 'win32'",
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "rapidocr-onnxruntime>=1.3.0; sys_platform == 'win32'",
 ]

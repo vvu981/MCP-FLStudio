@@ -9,11 +9,16 @@ from typing import Annotated, Any, Literal
 from fastmcp import FastMCP
 from pydantic import Field
 
-from .. import safety
+from .. import protocol, safety
+from ..connection import fetch_all_pages, get_bridge
 from ..engines.gui import GUIEngine, create_gui_engine
 from ..engines.gui.exceptions import GUIError, InputGuardError, OCRError, WindowNotFoundError
 from ..engines.gui.models import GUIActionResult, VerificationResult, WindowRect
 from ..engines.gui.workflows.health_check import run_basic_fl_verification
+from ..engines.gui.workflows.plugin_loader import load_plugin_from_picker
+from ..engines.gui.workflows.preset_loader import load_preset_from_plugin
+from ..music.plugin_library import list_installed
+from ..music.preset_library import list_presets
 
 _engine_lock = threading.Lock()
 _engine: GUIEngine | None = None
@@ -640,6 +645,297 @@ def register(mcp: FastMCP) -> None:
             return res.to_dict()
         except Exception as exc:
             return _error_result(engine, "scroll", exc, started)
+
+    @mcp.tool(
+        annotations={
+            "title": "GUI: load an installed plugin",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        }
+    )
+    def fl_gui_load_plugin(
+        name: Annotated[
+            str,
+            Field(min_length=1, description="Exact installed plugin name."),
+        ],
+        as_generator: Annotated[
+            bool,
+            Field(description="True for a Channel Rack generator; False for a mixer effect."),
+        ] = True,
+        track: Annotated[
+            int,
+            Field(ge=0, description="Mixer track used for native verification of an effect."),
+        ] = 1,
+        slot: Annotated[
+            int,
+            Field(ge=0, le=9, description="Mixer effect slot used for native verification."),
+        ] = 0,
+        confirmed: Annotated[
+            bool,
+            Field(description="Explicit confirmation that loading this plugin is allowed."),
+        ] = False,
+        timeout_s: Annotated[
+            float,
+            Field(ge=1.0, le=30.0, description="Maximum GUI workflow timeout."),
+        ] = 8.0,
+    ) -> dict:
+        """Load an installed plugin through FL Studio's Plugin Picker.
+
+        The plugin must exist in FL's installed-plugin database. The workflow
+        opens F8, searches by exact name, activates the visible result, and
+        verifies both visual change and project state where possible. Loading
+        a project plugin requires confirmed=True.
+        """
+        started = time.monotonic()
+        engine = get_gui_engine()
+        clean_name = name.strip()
+
+        catalog = list_installed()
+        if not catalog.get("found"):
+            return GUIActionResult(
+                ok=False,
+                status="PLUGIN_CATALOG_NOT_FOUND",
+                action="load_plugin",
+                target_window=_safe_window_dict(engine),
+                result={"requested_plugin": clean_name},
+                errors=[str(catalog.get("error") or "FL plugin database was not found.")],
+                duration_ms=int((time.monotonic() - started) * 1000),
+            ).to_dict()
+
+        category = "generators" if as_generator else "effects"
+        names = catalog.get(category, [])
+        exact_names = [item for item in names if item.lower() == clean_name.lower()]
+        if not exact_names:
+            available = names[:30]
+            return GUIActionResult(
+                ok=False,
+                status="PLUGIN_NOT_INSTALLED",
+                action="load_plugin",
+                target_window=_safe_window_dict(engine),
+                result={
+                    "requested_plugin": clean_name,
+                    "category": ("generator" if as_generator else "effect"),
+                    "available_sample": available,
+                },
+                errors=[
+                    f"{clean_name!r} was not found in the installed "
+                    f"{'generators' if as_generator else 'effects'} database."
+                ],
+                duration_ms=int((time.monotonic() - started) * 1000),
+            ).to_dict()
+
+        canonical_name = exact_names[0]
+        before_channels = None
+        bridge = None
+        if not safety.is_dry_run():
+            try:
+                bridge = get_bridge()
+                if as_generator:
+                    before_channels = fetch_all_pages(
+                        bridge, protocol.CMD_CHANNEL_LIST, "channels"
+                    )
+            except Exception:
+                bridge = None
+
+        res = load_plugin_from_picker(
+            engine,
+            name=canonical_name,
+            as_generator=as_generator,
+            confirmed=confirmed,
+            dry_run=safety.is_dry_run(),
+            timeout_s=timeout_s,
+        )
+
+        if safety.is_dry_run() or res.get("status") != "OK":
+            return res
+
+        native_verified = False
+        native_details: dict[str, Any] = {}
+        try:
+            if bridge is not None and as_generator:
+                after_channels = fetch_all_pages(
+                    bridge, protocol.CMD_CHANNEL_LIST, "channels"
+                )
+                before_list = (
+                    before_channels.get("channels", []) if isinstance(before_channels, dict) else []
+                )
+                after_list = (
+                    after_channels.get("channels", []) if isinstance(after_channels, dict) else []
+                )
+                before_names = {
+                    str(item.get("name", "")).lower() for item in before_list
+                }
+                after_names = {
+                    str(item.get("name", "")).lower() for item in after_list
+                }
+                added_names = sorted(after_names - before_names)
+                native_verified = (
+                    len(after_list) > len(before_list)
+                    or canonical_name.lower() in after_names
+                    or any(canonical_name.lower() in item.lower() for item in added_names)
+                )
+                native_details = {
+                    "before_channel_count": len(before_list),
+                    "after_channel_count": len(after_list),
+                    "added_names": added_names,
+                }
+            elif bridge is not None:
+                after_plugins = bridge.call(
+                    protocol.CMD_PLUGIN_LIST, {"track": track}
+                )
+                slots = (
+                    after_plugins.get("slots", [])
+                    if isinstance(after_plugins, dict)
+                    else []
+                )
+                matching = [
+                    item for item in slots
+                    if int(item.get("slot", item.get("index", -1))) == slot
+                    and canonical_name.lower()
+                    in str(item.get("name", "")).lower()
+                ]
+                native_verified = bool(matching)
+                native_details = {
+                    "track": track,
+                    "slot": slot,
+                    "plugins": slots,
+                }
+        except Exception as exc:
+            native_details = {
+                "note": "native verification unavailable",
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+
+        res["result"]["native_verification"] = {
+            "verified": native_verified,
+            "method": ("channel_count_or_name" if as_generator else "mixer_plugin_slot"),
+            "details": native_details,
+        }
+        if not native_verified:
+            res["ok"] = False
+            res["status"] = "GUI_ACTION_VERIFIED_NATIVE_PENDING"
+            res["errors"] = [
+                "The GUI action produced a visual change, but native FL state "
+                "did not yet confirm the plugin. Inspect FL Studio before retrying."
+            ]
+        return res
+
+    @mcp.tool(
+        annotations={
+            "title": "GUI: load a named preset",
+            "readOnlyHint": False,
+            "destructiveHint": False,
+            "idempotentHint": False,
+            "openWorldHint": True,
+        }
+    )
+    def fl_gui_load_preset(
+        plugin_name: Annotated[str, Field(min_length=1, description="Loaded plugin name.")],
+        preset_name: Annotated[str, Field(min_length=1, description="Cataloged preset name.")],
+        track: Annotated[int, Field(ge=0, description="Channel index or mixer track.")] = 0,
+        slot: Annotated[
+            int,
+            Field(ge=-1, le=9, description="Generator -1 or mixer slot 0-9."),
+        ] = -1,
+        confirmed: Annotated[
+            bool, Field(description="Explicit confirmation that loading this preset is allowed.")
+        ] = False,
+        timeout_s: Annotated[
+            float, Field(ge=1.0, le=30.0, description="Maximum GUI workflow timeout.")
+        ] = 8.0,
+    ) -> dict:
+        """Load a cataloged preset through a plugin UI after explicit confirmation.
+
+        The preset must exist in FL/Serum preset folders. The workflow locates
+        the plugin and a visible preset label, selects the exact OCR match, and
+        verifies visual change. Native preset-name verification is best-effort
+        and reported separately because FL/third-party wrappers are inconsistent.
+        """
+        started = time.monotonic()
+        engine = get_gui_engine()
+        catalog = list_presets(plugin_filter=plugin_name)
+        if not catalog.get("found"):
+            return GUIActionResult(
+                ok=False,
+                status="PRESET_CATALOG_NOT_FOUND",
+                action="load_preset",
+                target_window=_safe_window_dict(engine),
+                result={"plugin": plugin_name, "preset": preset_name},
+                errors=[str(catalog.get("error") or "Preset folders were not found.")],
+                duration_ms=int((time.monotonic() - started) * 1000),
+            ).to_dict()
+
+        names = [
+            name
+            for values in catalog.get("presets", {}).values()
+            for name in values
+        ]
+        exact = [item for item in names if item.lower() == preset_name.lower()]
+        if not exact:
+            return GUIActionResult(
+                ok=False,
+                status="PRESET_NOT_IN_CATALOG",
+                action="load_preset",
+                target_window=_safe_window_dict(engine),
+                result={
+                    "plugin": plugin_name,
+                    "preset": preset_name,
+                    "available_sample": names[:30],
+                },
+                errors=[f"{preset_name!r} was not found in the catalog for {plugin_name!r}."],
+                duration_ms=int((time.monotonic() - started) * 1000),
+            ).to_dict()
+
+        res = load_preset_from_plugin(
+            engine,
+            plugin_name=plugin_name,
+            preset_name=exact[0],
+            confirmed=confirmed,
+            dry_run=safety.is_dry_run(),
+            timeout_s=timeout_s,
+        )
+        if safety.is_dry_run() or res.get("status") != "OK":
+            return res
+
+        native_verified = False
+        native_details: dict[str, Any] = {}
+        try:
+            bridge = get_bridge()
+            info = bridge.call(
+                protocol.CMD_PLUGIN_PRESET,
+                {"track": track, "slot": slot, "op": "info"},
+            )
+            candidates = [
+                str(info.get(key, "")).strip()
+                for key in ("name_f6", "name_f3", "plugin_name")
+                if str(info.get(key, "")).strip()
+            ]
+            native_verified = any(
+                exact[0].lower() in candidate.lower() or candidate.lower() in exact[0].lower()
+                for candidate in candidates
+            )
+            native_details = {"reported_names": candidates, "info": info}
+        except Exception as exc:
+            native_details = {
+                "note": "native preset verification unavailable",
+                "error": f"{type(exc).__name__}: {exc}",
+            }
+
+        res["result"]["native_verification"] = {
+            "verified": native_verified,
+            "method": "plugin_preset_info",
+            "details": native_details,
+        }
+        if not native_verified:
+            res["ok"] = False
+            res["status"] = "GUI_ACTION_VERIFIED_NATIVE_PENDING"
+            res["errors"] = [
+                "The GUI action produced a visual change, but native preset "
+                "state did not confirm the exact preset."
+            ]
+        return res
 
     @mcp.tool(annotations={"title": "GUI: run Phase 1 verification workflow", **_UI_ACT})
     def fl_gui_verify_workflow(

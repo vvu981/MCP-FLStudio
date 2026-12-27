@@ -72,8 +72,8 @@ CONNECTION
   opening FL Studio. `fl-studio-mcp doctor` re-checks at any time.
 
 LIMITS YOU SHOULD KNOW ABOUT (these are FL API limitations, not server bugs)
-  - Cannot load new VST/AU plugin instances. You can only control plugins
-    that already exist in the project.
+  - FL's native MIDI API cannot load new VST/AU plugin instances. Use
+    fl_gui_load_plugin only for an explicit, catalog-checked GUI load.
   - Cannot load audio files or render audio.
   - Patterns: fl_arrange_new_pattern names and selects the next EMPTY
     pattern, fl_arrange_clone_pattern copies one. Patterns cannot be deleted.

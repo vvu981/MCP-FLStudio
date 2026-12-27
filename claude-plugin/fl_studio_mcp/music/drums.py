@@ -86,6 +86,8 @@ def drum_notes(path, bpm, quantize=1 / 16.0, align=True):
         a = _attack(y, int(d), floor, sr)
         onsets.append(a)
         floor = int(d)
+    if not onsets:
+        return []
     peak = float(onset_env.max()) or 1.0
     barlen = 4.0 * 60.0 / bpm
     win = int(0.06 * sr)

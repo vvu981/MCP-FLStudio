@@ -6,12 +6,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
 
 # A newer push to the same pull request replaces the run in progress, so runs
-# do not pile up and compete for the few macOS runners. Runs on main are kept.
+# do not pile up and compete for the few macOS runners. Push runs are kept.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -65,8 +65,11 @@ jobs:
       - name: Install with every extra
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,audio,audio-accurate,audio-chords]"
+          python -m pip install -e ".[dev,audio,audio-accurate,audio-chords,gui]"
           python -m pip install --no-deps "basic-pitch==0.4.0"
+      - name: Install OpenCV for portable vision tests
+        if: runner.os != 'Windows'
+        run: python -m pip install "opencv-python-headless>=4.9"
       - name: Installed packages
         run: python scripts/ci_packages.py
       - name: No dependency conflicts (Basic Pitch's TensorFlow is skipped on purpose)
@@ -76,7 +79,9 @@ jobs:
           echo "$out"
           if echo "$out" | grep -v -i "^basic-pitch " | grep -v "No broken requirements" | grep -q .; then exit 1; fi
       - name: Tests
-        run: python -m pytest tests scripts/test_channel_visibility_review.py scripts/test_installer_guard_review.py
+        run: >
+          python -m pytest tests scripts/test_channel_visibility_review.py scripts/test_installer_guard_review.py
+          --cov=fl_studio_mcp --cov-fail-under=90 --cov-report=term-missing:skip-covered
 
   installer-windows:
     # The installer picks its own Python (3.12, 3.11, 3.10 via the py launcher).

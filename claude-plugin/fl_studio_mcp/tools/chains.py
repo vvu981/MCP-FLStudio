@@ -53,7 +53,9 @@ def register(mcp: FastMCP) -> None:
     @mcp.tool(annotations={"title": "Set up a genre chain (plan)", **_RO})
     def fl_setup_chain(
         track: Annotated[int, Field(ge=0, description="Mixer track index.")],
-        chain_type: Annotated[str, Field(description="Recipe: 'vocal', 'drum_bus', 'bass', 'master'.")],
+        chain_type: Annotated[
+            str, Field(description="Recipe: 'vocal', 'drum_bus', 'bass', 'master'.")
+        ],
     ) -> dict:
         """Plan a genre-appropriate processing chain over a track's EXISTING
         plugins. READ-ONLY plan: returns the ordered intent calls (each with the
@@ -64,10 +66,10 @@ def register(mcp: FastMCP) -> None:
         -- each logged + rollback-able). e.g. vocal: HP -> comp -> presence ->
         air -> reverb."""
         try:
-            pl = get_bridge().call(protocol.CMD_PLUGIN_LIST, {"track": track}) or {}
+            plugin_listing = get_bridge().call(protocol.CMD_PLUGIN_LIST, {"track": track}) or {}
         except Exception as e:
-            return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
-        plugins = pl.get("slots", [])
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        plugins = plugin_listing.get("slots", [])
         plan = ch.plan_chain(chain_type, plugins)
         if not plan.get("ok"):
             return plan

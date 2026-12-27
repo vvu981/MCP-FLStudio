@@ -11,7 +11,11 @@ from PIL import Image
 
 from fl_studio_mcp import safety
 from fl_studio_mcp.engines.gui import GUIConfig, create_gui_engine
-from fl_studio_mcp.engines.gui.exceptions import WindowNotFoundError
+from fl_studio_mcp.engines.gui.exceptions import (
+    InputGuardError,
+    OCRError,
+    WindowNotFoundError,
+)
 from fl_studio_mcp.engines.gui.models import UIElementInfo, WindowInfo, WindowRect
 from fl_studio_mcp.server import build_server
 from fl_studio_mcp.tools import gui as gui_tools
@@ -380,3 +384,181 @@ async def test_verify_workflow_tool(gui_env) -> None:
     res = await _call("fl_gui_verify_workflow", {"toggle_key": "f6", "restore": True})
     assert res["ok"] is True
     assert res["verification"]["verified"] is True
+
+
+def test_gui_helpers_validate_regions_errors_and_lazy_engine(monkeypatch, gui_env) -> None:
+    assert gui_tools._parse_region(None) is None
+    assert gui_tools._parse_region([1, 2, 30, 40]) == WindowRect(1, 2, 30, 40)
+    with pytest.raises(InputGuardError, match="4 integers"):
+        gui_tools._parse_region([1, 2, 3])
+    with pytest.raises(InputGuardError, match="width,height > 0"):
+        gui_tools._parse_region([1, 2, 0, 4])
+    assert gui_tools._safe_window_dict(gui_env["engine"])["hwnd"] == 100
+    gui_env["wb"].main_hwnd = None
+    assert gui_tools._safe_window_dict(gui_env["engine"]) is None
+
+    custom = object()
+    gui_tools.set_gui_engine(None)
+    monkeypatch.setattr(gui_tools, "create_gui_engine", lambda: custom)
+    assert gui_tools.get_gui_engine() is custom
+    assert gui_tools.get_gui_engine() is custom
+
+
+def test_gui_error_results_and_click_target_guards(gui_env) -> None:
+    gui_env["wb"].uia_elements.clear()
+    with pytest.raises(InputGuardError, match="not found"):
+        gui_tools._resolve_click_target(
+            gui_env["engine"], x=None, y=None, text=None,
+            uia_title="Missing", relative=True,
+        )
+    gui_env["ob"].detections = []
+    with pytest.raises(OCRError, match="No visible text"):
+        gui_tools._resolve_click_target(
+            gui_env["engine"], x=None, y=None, text="Missing",
+            uia_title=None, relative=True,
+        )
+    with pytest.raises(InputGuardError, match="Provide either"):
+        gui_tools._resolve_click_target(
+            gui_env["engine"], x=None, y=None, text=None,
+            uia_title=None, relative=True,
+        )
+
+    result = gui_tools._error_result(
+        gui_env["engine"], "click", InputGuardError("blocked", code="BLOCKED"), 0.0
+    )
+    assert result["status"] == "BLOCKED"
+    unexpected = gui_tools._error_result(gui_env["engine"], "click", ValueError("bad"), 0.0)
+    assert unexpected["status"] == "UNEXPECTED_ERROR"
+
+
+@pytest.mark.asyncio
+async def test_gui_window_missing_and_text_extract_paths(gui_env) -> None:
+    gui_env["wb"].main_hwnd = None
+    missing = await _call("fl_gui_get_window_info")
+    assert missing["ok"] is False and missing["result"]["running"] is False
+
+    gui_env["wb"].main_hwnd = 100
+    gui_env["ob"].detections = [
+        ([(1.0, 1.0), (11.0, 1.0), (11.0, 11.0), (1.0, 11.0)], "FL", 0.8),
+        ([(20.0, 1.0), (30.0, 1.0), (30.0, 11.0), (20.0, 11.0)], "Studio", 0.7),
+    ]
+    result = await _call("fl_gui_find_text", {"limit": 1})
+    assert result["ok"] is True
+    assert result["result"]["count"] == 2
+    assert len(result["result"]["matches"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_gui_input_guard_and_failure_paths(gui_env, monkeypatch) -> None:
+    blocked_click = await _call(
+        "fl_gui_click", {"x": 5, "y": 5, "destructive": True}
+    )
+    assert blocked_click["status"] == "CONFIRMATION_REQUIRED"
+    blocked_key = await _call(
+        "fl_gui_press_key", {"key": "delete", "destructive": True}
+    )
+    assert blocked_key["status"] == "CONFIRMATION_REQUIRED"
+    blocked_text = await _call(
+        "fl_gui_type_text", {"text": "remove", "destructive": True}
+    )
+    assert blocked_text["status"] == "CONFIRMATION_REQUIRED"
+
+    monkeypatch.setattr(
+        gui_env["engine"].workflows, "run_verified_action",
+        lambda *_a, **_kw: (_ for _ in ()).throw(RuntimeError("workflow failed")),
+    )
+    failed = await _call("fl_gui_move_mouse", {"x": 1, "y": 2})
+    assert failed["status"] == "UNEXPECTED_ERROR"
+    assert "workflow failed" in failed["errors"][0]
+
+
+@pytest.mark.asyncio
+async def test_plugin_tool_native_verification_for_generator_and_effect(
+    gui_env, monkeypatch
+) -> None:
+    monkeypatch.setattr(
+        gui_tools, "list_installed",
+        lambda: {"found": True, "generators": ["Vital"], "effects": ["Fruity Reverb"]},
+    )
+    monkeypatch.setattr(
+        gui_tools, "load_plugin_from_picker",
+        lambda *_a, **_kw: {"ok": True, "status": "OK", "result": {}},
+    )
+    monkeypatch.setattr(gui_tools, "get_bridge", lambda: object())
+    channel_responses = iter([
+        {"channels": [{"name": "Piano"}]},
+        {"channels": [{"name": "Piano"}, {"name": "Vital"}]},
+    ])
+    monkeypatch.setattr(
+        gui_tools, "fetch_all_pages", lambda *_a: next(channel_responses)
+    )
+    generator = await _call(
+        "fl_gui_load_plugin", {"name": "vital", "confirmed": True}
+    )
+    assert generator["ok"] is True
+    assert generator["result"]["native_verification"]["verified"] is True
+    assert generator["result"]["native_verification"]["details"]["added_names"] == ["vital"]
+
+    class Bridge:
+        def call(self, *_args):
+            return {"slots": [{"slot": 2, "name": "Fruity Reverb"}]}
+
+    monkeypatch.setattr(gui_tools, "get_bridge", lambda: Bridge())
+    effect = await _call(
+        "fl_gui_load_plugin",
+        {"name": "Fruity Reverb", "as_generator": False, "track": 1, "slot": 2, "confirmed": True},
+    )
+    assert effect["ok"] is True
+    assert effect["result"]["native_verification"]["verified"] is True
+
+
+@pytest.mark.asyncio
+async def test_plugin_and_preset_catalog_errors_and_pending_verification(
+    gui_env, monkeypatch
+) -> None:
+    monkeypatch.setattr(
+        gui_tools, "list_installed", lambda: {"found": False, "error": "db missing"}
+    )
+    missing_plugin_db = await _call("fl_gui_load_plugin", {"name": "Vital"})
+    assert missing_plugin_db["status"] == "PLUGIN_CATALOG_NOT_FOUND"
+
+    monkeypatch.setattr(
+        gui_tools, "list_installed",
+        lambda: {"found": True, "generators": ["Vital"], "effects": []},
+    )
+    monkeypatch.setattr(
+        gui_tools, "load_plugin_from_picker",
+        lambda *_a, **_kw: {"ok": True, "status": "OK", "result": {}},
+    )
+    monkeypatch.setattr(gui_tools, "get_bridge", lambda: object())
+    monkeypatch.setattr(gui_tools, "fetch_all_pages", lambda *_a: {"channels": []})
+    pending = await _call("fl_gui_load_plugin", {"name": "Vital", "confirmed": True})
+    assert pending["status"] == "GUI_ACTION_VERIFIED_NATIVE_PENDING"
+    assert pending["ok"] is False
+
+    monkeypatch.setattr(gui_tools, "list_presets", lambda **_kw: {"found": False})
+    missing_preset_db = await _call(
+        "fl_gui_load_preset",
+        {"plugin_name": "Serum", "preset_name": "Init"},
+    )
+    assert missing_preset_db["status"] == "PRESET_CATALOG_NOT_FOUND"
+
+    monkeypatch.setattr(
+        gui_tools, "list_presets",
+        lambda **_kw: {"found": True, "presets": {"Factory": ["Init"]}},
+    )
+    monkeypatch.setattr(
+        gui_tools, "load_preset_from_plugin",
+        lambda *_a, **_kw: {"ok": True, "status": "OK", "result": {}},
+    )
+
+    class NoPresetBridge:
+        def call(self, *_args):
+            return {"name_f6": "Other"}
+
+    monkeypatch.setattr(gui_tools, "get_bridge", lambda: NoPresetBridge())
+    preset_pending = await _call(
+        "fl_gui_load_preset",
+        {"plugin_name": "Serum", "preset_name": "Init", "confirmed": True},
+    )
+    assert preset_pending["status"] == "GUI_ACTION_VERIFIED_NATIVE_PENDING"

@@ -26,10 +26,6 @@ def _clamp01(n: float) -> float:
     return 0.0 if n < 0.0 else (1.0 if n > 1.0 else n)
 
 
-def _lerp(a: float, b: float, t: float) -> float:
-    return a + (b - a) * _clamp01(t)
-
-
 # ===========================================================================
 # Fruity Reeverb 2
 # ===========================================================================
@@ -172,8 +168,7 @@ def division_norm(label: str) -> float:
     for nm, n in DIVISIONS:
         if nm == label:
             return n
-    raise ValueError("unknown division %r; known: %s"
-                     % (label, [d[0] for d in DIVISIONS]))
+    raise ValueError(f"unknown division {label!r}; known: {[d[0] for d in DIVISIONS]}")
 
 
 # Spec alias.

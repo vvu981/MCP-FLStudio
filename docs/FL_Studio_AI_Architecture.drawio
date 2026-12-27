@@ -1,0 +1,438 @@
+<mxfile host="Electron" agent="ChatGPT" pages="4">
+  <diagram id="overview" name="01 - Arquitectura general">
+    <mxGraphModel dx="2330" dy="1541" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1350" background="#0f172a" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=24;fontStyle=1;fontColor=#f8fafc;" value="&lt;b&gt;FL Studio AI — Arquitectura general&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;Sistema híbrido: MCP existente + automatización GUI + inteligencia musical + análisis de audio&lt;/font&gt;" vertex="1">
+          <mxGeometry height="70" width="1840" x="30" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="user" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" value="&lt;b&gt;Usuario&lt;/b&gt;&lt;br&gt;Petición en lenguaje natural&lt;br&gt;Objetivo musical / instrucciones" vertex="1">
+          <mxGeometry height="100" width="230" x="50" y="150" as="geometry" />
+        </mxCell>
+        <mxCell id="llm" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" value="&lt;b&gt;AI Orchestrator&lt;/b&gt;&lt;br&gt;Agente productor&lt;br&gt;Planificación · razonamiento · memoria de sesión&lt;br&gt;Selección de herramientas · verificación" vertex="1">
+          <mxGeometry height="140" width="360" x="360" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="policy" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#4a2528;strokeColor=#fb7185;fontColor=#f1f5f9;" value="&lt;b&gt;Guardrails &amp;amp; Execution Policy&lt;/b&gt;&lt;br&gt;Permisos · confirmación de acciones destructivas&lt;br&gt;límites de autonomía · auditoría · rollback" vertex="1">
+          <mxGeometry height="140" width="340" x="810" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="state" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#273449;strokeColor=#94a3b8;fontColor=#f1f5f9;" value="&lt;b&gt;Project &amp;amp; Session State&lt;/b&gt;&lt;br&gt;Estado observado de FL&lt;br&gt;Contexto musical · objetivos · historial de acciones" vertex="1">
+          <mxGeometry height="140" width="360" x="1280" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="user" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="llm" value="prompt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="llm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="policy" value="plan / tool call">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="state" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="llm" value="contexto">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1460" y="300" />
+              <mxPoint x="540" y="300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="policy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#fb7185;strokeWidth=2;fontColor=#f1f5f9;" target="state" value="validar y registrar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="platform" parent="1" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" value="&lt;b&gt;PLATAFORMA DE EJECUCIÓN&lt;/b&gt;" vertex="1">
+          <mxGeometry height="790" width="1840" x="40" y="340" as="geometry" />
+        </mxCell>
+        <mxCell id="gui" parent="platform" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" value="&lt;b&gt;GUI Automation Engine&lt;/b&gt;&lt;br&gt;&lt;b&gt;Windows UI Automation + PyAutoGUI&lt;/b&gt;&lt;br&gt;&lt;br&gt;• detectar/enfocar ventana&lt;br&gt;• teclado y ratón&lt;br&gt;• OCR / visión OpenCV&lt;br&gt;• Plugin Picker&lt;br&gt;• preset browser&lt;br&gt;• workflows verificados" vertex="1">
+          <mxGeometry height="270" width="310" x="765" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="music" parent="platform" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" value="&lt;b&gt;Music Intelligence&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;Composition&lt;/b&gt;: melodías, acordes, baterías, estructura&lt;br&gt;&lt;b&gt;Harmony&lt;/b&gt;: tonalidad, escalas, progresiones&lt;br&gt;&lt;b&gt;Sound Design&lt;/b&gt;: timbres, presets, capas&lt;br&gt;&lt;b&gt;Mixing&lt;/b&gt;: balance, EQ, dinámica, espacialidad&lt;br&gt;&lt;b&gt;Critic&lt;/b&gt;: escucha, diagnóstico y propuestas" vertex="1">
+          <mxGeometry height="260" width="500" x="40" y="500" as="geometry" />
+        </mxCell>
+        <mxCell id="native" parent="platform" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" value="&lt;b&gt;Native Control Engine&lt;/b&gt;&lt;br&gt;&lt;b&gt;FL Python API + MIDI SysEx&lt;/b&gt;&lt;br&gt;&lt;br&gt;• mixer / routing&lt;br&gt;• piano roll / patterns&lt;br&gt;• playlist / arrangement&lt;br&gt;• plugin parameters&lt;br&gt;• snapshots / rollback&lt;br&gt;• estado y consultas" vertex="1">
+          <mxGeometry height="270" width="310" x="580" y="490" as="geometry" />
+        </mxCell>
+        <mxCell id="bridge" parent="platform" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" value="&lt;b&gt;MIDI Bridge / Daemon&lt;/b&gt;&lt;br&gt;Python service · mido · python-rtmidi&lt;br&gt;loopMIDI RX / TX · TCP local&lt;br&gt;SysEx JSON + Base64 · request IDs" vertex="1">
+          <mxGeometry height="200" width="330" x="1000" y="525" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="platform" source="native" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="bridge" value="mensajes SysEx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="fl" parent="platform" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" value="&lt;b&gt;FL Studio&lt;/b&gt;&lt;br&gt;Aplicación anfitriona&lt;br&gt;&lt;br&gt;Controller script&lt;br&gt;&lt;b&gt;device_FLStudioMCP.py&lt;/b&gt;&lt;br&gt;&lt;br&gt;Plugins · Channel Rack · Piano Roll&lt;br&gt;Mixer · Playlist · Browser" vertex="1">
+          <mxGeometry height="240" width="330" x="1500" y="510" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="platform" source="bridge" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="fl" value="MIDI RX / TX">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="platform" source="gui" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="fl" value="interacción GUI">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1575" y="370" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="audio" parent="platform" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" value="&lt;b&gt;Audio Intelligence Engine&lt;/b&gt;&lt;br&gt;&lt;br&gt;• WASAPI Loopback&lt;br&gt;• captura de audio&lt;br&gt;• análisis espectral&lt;br&gt;• loudness / dinámica&lt;br&gt;• clipping / ruido&lt;br&gt;• evaluación iterativa" vertex="1">
+          <mxGeometry height="270" width="250" x="1550" y="50" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="platform" source="fl" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#4ade80;strokeWidth=2;fontColor=#f1f5f9;" target="audio" value="audio de salida">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1620" y="375" />
+              <mxPoint x="1635" y="375" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tools" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" value="&lt;b&gt;MCP Tool Layer&lt;/b&gt;&lt;br&gt;Herramientas expuestas al agente&lt;br&gt;&lt;br&gt;• native control&lt;br&gt;• GUI workflows&lt;br&gt;• library search&lt;br&gt;• audio analysis&lt;br&gt;• music composition" vertex="1">
+          <mxGeometry height="240" width="260" x="80" y="410" as="geometry" />
+        </mxCell>
+        <mxCell id="library" parent="1" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" value="&lt;b&gt;Music Library Engine&lt;/b&gt;&lt;br&gt;&lt;br&gt;• inventario de plugins&lt;br&gt;• presets y bancos&lt;br&gt;• samples y librerías&lt;br&gt;• metadatos / etiquetas&lt;br&gt;• búsqueda lexical&lt;br&gt;• búsqueda semántica" vertex="1">
+          <mxGeometry height="270" width="260" x="1230" y="400" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="policy" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="tools" value="tools autorizadas">
+          <mxGeometry relative="1" x="-0.2483" as="geometry">
+            <Array as="points">
+              <mxPoint x="990" y="100" />
+              <mxPoint x="20" y="100" />
+              <mxPoint x="20" y="530" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="tools" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="native" value="API nativa">
+          <mxGeometry relative="1" x="-0.3939" y="10" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="700" y="530" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="tools" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="gui" value="automatización visual">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="590" y="580" />
+              <mxPoint x="590" y="605" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="tools" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="library" value="consulta catálogo">
+          <mxGeometry relative="1" x="0.0639" as="geometry">
+            <Array as="points">
+              <mxPoint x="785" y="470" />
+              <mxPoint x="785" y="430" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="tools" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="audio" value="captura / análisis">
+          <mxGeometry relative="1" x="-0.0251" as="geometry">
+            <Array as="points">
+              <mxPoint x="210" y="690" />
+              <mxPoint x="770" y="690" />
+              <mxPoint x="770" y="780" />
+              <mxPoint x="1720" y="780" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="llm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#c084fc;strokeWidth=2;fontColor=#f1f5f9;" target="music" value="decisiones musicales">
+          <mxGeometry relative="1" x="0.5882" y="20" as="geometry">
+            <mxPoint as="offset" />
+            <Array as="points">
+              <mxPoint x="390" y="750" />
+              <mxPoint x="500" y="750" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="music" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" target="tools" value="plan musical / operaciones">
+          <mxGeometry relative="1" x="-0.1143" as="geometry">
+            <Array as="points">
+              <mxPoint x="330" y="745" />
+              <mxPoint x="170" y="745" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e16" edge="1" parent="1" source="library" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#c084fc;strokeWidth=2;fontColor=#f1f5f9;" target="gui" value="localizar plugin / preset">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="note" parent="1" style="shape=note;whiteSpace=wrap;html=1;fillColor=#453719;strokeColor=#fbbf24;fontSize=14;fontColor=#f1f5f9;" value="&lt;b&gt;Principio de diseño:&lt;/b&gt; usar primero la API nativa cuando exista; recurrir a GUI solo para capacidades no expuestas (p. ej. abrir Plugin Picker, buscar e insertar instrumentos o navegar presets). Toda acción GUI debe comprobar su resultado por API, estado visual o audio." vertex="1">
+          <mxGeometry height="100" width="1740" x="70" y="1160" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="components" name="02 - Componentes y responsabilidades">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1450" math="0" shadow="0" background="#0f172a">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t2" value="&lt;b&gt;Descomposición lógica por módulos&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;Separación de responsabilidades y contratos entre componentes&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=23;fontStyle=1;fontColor=#f8fafc;" vertex="1" parent="1">
+          <mxGeometry x="30" y="20" width="1840" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="l1" value="&lt;b&gt;1. Capa de orquestación&lt;/b&gt;" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="40" y="120" width="1820" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="orch" value="&lt;b&gt;orchestrator.py&lt;/b&gt;&lt;br&gt;Recibe objetivo · descompone tareas · decide siguiente acción&lt;br&gt;coordina herramientas · gestiona iteraciones" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="80" y="180" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="producer" value="&lt;b&gt;producer.py&lt;/b&gt;&lt;br&gt;Agente productor&lt;br&gt;creación y ejecución de la sesión musical" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="440" y="180" width="280" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="critic" value="&lt;b&gt;critic.py&lt;/b&gt;&lt;br&gt;Agente crítico&lt;br&gt;evalúa resultado y propone mejoras" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="780" y="180" width="280" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="planner" value="&lt;b&gt;Plan / Task Model&lt;/b&gt;&lt;br&gt;Objetivos · dependencias · criterios de éxito&lt;br&gt;estado de cada paso" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#273449;strokeColor=#94a3b8;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1120" y="180" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="guard" value="&lt;b&gt;Policy / Approval&lt;/b&gt;&lt;br&gt;dry-run · confirmación humana&lt;br&gt;acciones reversibles / destructivas" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#4a2528;strokeColor=#fb7185;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="180" width="300" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" value="delegación" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="orch" target="producer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" value="resultado" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="producer" target="critic">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" value="plan" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="orch" target="planner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c4" value="validación" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="orch" target="guard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="l2" value="&lt;b&gt;2. Motores especializados&lt;/b&gt;" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="40" y="460" width="1820" height="650" as="geometry" />
+        </mxCell>
+        <mxCell id="nengine" value="&lt;b&gt;engines/native/&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;bridge.py&lt;/b&gt; — transporte y protocolo&lt;br&gt;&lt;b&gt;controller.py&lt;/b&gt; — operaciones FL&lt;br&gt;&lt;br&gt;Contrato: comandos estructurados y respuestas correlacionadas&lt;br&gt;&lt;br&gt;Responsabilidad: ejecutar y consultar funciones soportadas por la API" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="80" y="520" width="380" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="gengine" value="&lt;b&gt;engines/gui/&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;window_manager.py&lt;/b&gt; — ventanas y foco&lt;br&gt;&lt;b&gt;input_controller.py&lt;/b&gt; — teclado / ratón&lt;br&gt;&lt;b&gt;vision.py&lt;/b&gt; — detección visual&lt;br&gt;&lt;b&gt;ocr.py&lt;/b&gt; — lectura de texto&lt;br&gt;&lt;b&gt;workflows/&lt;/b&gt; — Plugin Picker, preset browser&lt;br&gt;&lt;br&gt;Contrato: acción + evidencia + verificación" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="510" y="520" width="400" height="290" as="geometry" />
+        </mxCell>
+        <mxCell id="lengine" value="&lt;b&gt;engines/library/&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;scanner.py&lt;/b&gt; — inventario local&lt;br&gt;&lt;b&gt;indexer.py&lt;/b&gt; — normalización e indexado&lt;br&gt;&lt;b&gt;search.py&lt;/b&gt; — búsqueda híbrida&lt;br&gt;&lt;b&gt;models.py&lt;/b&gt; — Plugin / Preset / Sample&lt;br&gt;&lt;br&gt;Contrato: resultados con metadatos y confianza" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="960" y="520" width="360" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="aengine" value="&lt;b&gt;engines/audio/&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;capture.py&lt;/b&gt; — WASAPI Loopback&lt;br&gt;&lt;b&gt;analyzer.py&lt;/b&gt; — métricas y espectro&lt;br&gt;&lt;b&gt;evaluator.py&lt;/b&gt; — diagnóstico y feedback&lt;br&gt;&lt;br&gt;Contrato: audio + métricas + observaciones" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1370" y="520" width="400" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="musicmods" value="&lt;b&gt;music/&lt;/b&gt;&lt;br&gt;&lt;br&gt;&lt;b&gt;composition/&lt;/b&gt; — melodías, drums, arreglos&lt;br&gt;&lt;b&gt;harmony/&lt;/b&gt; — escalas, acordes, progresiones&lt;br&gt;&lt;b&gt;sound_design/&lt;/b&gt; — selección y diseño de timbres&lt;br&gt;&lt;b&gt;mixing/&lt;/b&gt; — balance, EQ, dinámica&lt;br&gt;&lt;br&gt;Separar reglas musicales de la ejecución en FL" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="300" y="870" width="560" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="toolsmods" value="&lt;b&gt;tools/&lt;/b&gt;&lt;br&gt;&lt;br&gt;gui.py · library.py · audio.py · workflows.py&lt;br&gt;&lt;br&gt;Adaptadores MCP finos: validan argumentos,&lt;br&gt;invocan servicios y devuelven resultados tipados." style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="980" y="870" width="560" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="c5" value="invoca" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="orch" target="nengine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c6" value="invoca" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="orch" target="gengine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c7" value="consulta" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="orch" target="lengine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c8" value="analiza" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="orch" target="aengine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c9" value="servicios expuestos" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="musicmods" target="toolsmods">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="toolsmods" target="nengine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="toolsmods" target="gengine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="toolsmods" target="lengine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="c13" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="toolsmods" target="aengine">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="core" value="&lt;b&gt;core/&lt;/b&gt; — configuración, excepciones, estado, eventos y logging&lt;/b&gt;&lt;br&gt;Infraestructura transversal: inyección de dependencias, timeouts, reintentos, trazas, validación de esquemas y telemetría." style="shape=note;whiteSpace=wrap;html=1;fillColor=#273449;strokeColor=#94a3b8;fontSize=14;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="70" y="1160" width="1740" height="100" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="workflows" name="03 - Flujos operativos">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1450" math="0" shadow="0" background="#0f172a">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t3" value="&lt;b&gt;Flujos operativos clave&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size:12px&quot;&gt;Ejemplos de cómo el agente combina MCP nativo, GUI, catálogo y análisis&lt;/font&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=23;fontStyle=1;fontColor=#f8fafc;" vertex="1" parent="1">
+          <mxGeometry x="30" y="20" width="1840" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="wa" value="&lt;b&gt;A. Insertar un sintetizador desde el buscador de FL Studio&lt;/b&gt;" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="40" y="120" width="1820" height="400" as="geometry" />
+        </mxCell>
+        <mxCell id="a1" value="&lt;b&gt;1. Objetivo del agente&lt;/b&gt;&lt;br&gt;“Añade Serum y busca un pluck melódico”" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="70" y="190" width="230" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a2" value="&lt;b&gt;2. Consultar catálogo&lt;/b&gt;&lt;br&gt;Buscar plugin instalado y metadatos" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="370" y="190" width="230" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a3" value="&lt;b&gt;3. Abrir Plugin Picker&lt;/b&gt;&lt;br&gt;GUI: enfocar FL y abrir buscador" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="670" y="190" width="230" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a4" value="&lt;b&gt;4. Buscar e insertar&lt;/b&gt;&lt;br&gt;Escribir nombre y seleccionar resultado" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="970" y="190" width="230" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a5" value="&lt;b&gt;5. Verificar inserción&lt;/b&gt;&lt;br&gt;API: comprobar canal/plugin cargado" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1270" y="190" width="230" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="a6" value="&lt;b&gt;6. Reportar / continuar&lt;/b&gt;&lt;br&gt;Confirmar resultado o recuperación" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1570" y="190" width="230" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="wae0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="a1" target="a2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wae1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="a2" target="a3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wae2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="a3" target="a4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wae3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="a4" target="a5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wae4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="a5" target="a6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wa_note" value="Si la API no puede cargar el plugin, la GUI realiza esa operación. El agente no debe asumir que funcionó: verifica que el instrumento aparece en el Channel Rack y registra cualquier error." style="shape=note;whiteSpace=wrap;html=1;fillColor=#453719;strokeColor=#fbbf24;fontSize=13;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="80" y="360" width="1680" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="wb" value="&lt;b&gt;B. Búsqueda y carga de preset&lt;/b&gt;" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="40" y="560" width="1820" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="b1" value="&lt;b&gt;Describir sonido&lt;/b&gt;&lt;br&gt;“Pluck cálido, nostálgico, con ataque corto”" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="80" y="640" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="b2" value="&lt;b&gt;Buscar candidatos&lt;/b&gt;&lt;br&gt;Búsqueda lexical + semántica en índice" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="430" y="640" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="b3" value="&lt;b&gt;Navegar preset browser&lt;/b&gt;&lt;br&gt;GUI: abrir plugin y seleccionar preset" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="780" y="640" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="b4" value="&lt;b&gt;Audicionar&lt;/b&gt;&lt;br&gt;Reproducir notas de prueba y capturar audio" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1130" y="640" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="b5" value="&lt;b&gt;Evaluar / elegir&lt;/b&gt;&lt;br&gt;Comparar timbre con el objetivo musical" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1480" y="640" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="wbe0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="b1" target="b2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wbe1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="b2" target="b3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wbe2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="b3" target="b4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wbe3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="b4" target="b5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wc" value="&lt;b&gt;C. Ciclo autónomo de producción y mejora&lt;/b&gt;" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="40" y="920" width="1820" height="370" as="geometry" />
+        </mxCell>
+        <mxCell id="c1a" value="&lt;b&gt;Planificar&lt;/b&gt;&lt;br&gt;BPM · tonalidad · estructura · referencias" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1000" width="270" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="c2a" value="&lt;b&gt;Componer&lt;/b&gt;&lt;br&gt;Acordes · melodía · bajo · batería · arreglos" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="420" y="1000" width="270" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="c3a" value="&lt;b&gt;Ejecutar en FL&lt;/b&gt;&lt;br&gt;Crear patrones · canales · routing · mixer" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="760" y="1000" width="270" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="c4a" value="&lt;b&gt;Escuchar y medir&lt;/b&gt;&lt;br&gt;WASAPI Loopback · espectro · niveles · clipping" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="1000" width="270" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="c5a" value="&lt;b&gt;Criticar e iterar&lt;/b&gt;&lt;br&gt;Detectar problemas · proponer cambios · repetir" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1440" y="1000" width="270" height="115" as="geometry" />
+        </mxCell>
+        <mxCell id="wce0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="c1a" target="c2a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wce1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="c2a" target="c3a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wce2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="c3a" target="c4a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="wce3" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="c4a" target="c5a">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="loop" value="&lt;b&gt;Bucle de mejora:&lt;/b&gt; el crítico puede devolver el flujo a composición, sound design o mezcla. Se detiene cuando se cumplen criterios de calidad, presupuesto de iteraciones o autorización del usuario." style="shape=note;whiteSpace=wrap;html=1;fillColor=#173b31;strokeColor=#4ade80;fontSize=13;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="350" y="1160" width="1200" height="75" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="deployment" name="04 - Despliegue y límites">
+    <mxGraphModel dx="1400" dy="900" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1900" pageHeight="1400" math="0" shadow="0" background="#0f172a">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="t4" value="&lt;b&gt;Despliegue, límites técnicos y evolución&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=middle;fontSize=23;fontStyle=1;fontColor=#f8fafc;" vertex="1" parent="1">
+          <mxGeometry x="30" y="20" width="1840" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="host" value="&lt;b&gt;PC Windows del usuario&lt;/b&gt;" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="50" y="120" width="1800" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="mcpserver" value="&lt;b&gt;Proceso MCP / Python&lt;/b&gt;&lt;br&gt;&lt;br&gt;Servidor MCP y registro de tools&lt;br&gt;Orquestador IA y servicios&lt;br&gt;GUI Automation (UIA / PyAutoGUI / OpenCV)&lt;br&gt;Music Library Index&lt;br&gt;Audio Analyzer&lt;br&gt;Logs / configuración / estado" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="100" y="200" width="420" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="daemon" value="&lt;b&gt;Bridge daemon&lt;/b&gt;&lt;br&gt;&lt;br&gt;mido + python-rtmidi&lt;br&gt;Puertos loopMIDI RX / TX&lt;br&gt;TCP local 127.0.0.1&lt;br&gt;Correlación request / response&lt;br&gt;Timeouts y reconexión" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="650" y="220" width="350" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="loopmidi" value="&lt;b&gt;loopMIDI&lt;/b&gt;&lt;br&gt;Puerto virtual RX&lt;br&gt;Puerto virtual TX" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1100" y="260" width="240" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="flapp" value="&lt;b&gt;FL Studio&lt;/b&gt;&lt;br&gt;&lt;br&gt;Controller script&lt;br&gt;&lt;b&gt;device_FLStudioMCP.py&lt;/b&gt;&lt;br&gt;FL Python API&lt;br&gt;Plugins / Browser / Mixer / Playlist" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1450" y="210" width="330" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" value="MIDI bridge client" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="mcpserver" target="daemon">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" value="MIDI" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="daemon" target="loopmidi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" value="MIDI SysEx" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#cbd5e1;fontColor=#f1f5f9;" edge="1" parent="1" source="loopmidi" target="flapp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="d4" value="GUI automation" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeColor=#fbbf24;strokeWidth=2;dashed=1;fontColor=#f1f5f9;" edge="1" parent="1" source="mcpserver" target="flapp">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="limits" value="&lt;b&gt;Límites que condicionan el diseño&lt;/b&gt;" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="50" y="700" width="860" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="lim1" value="&lt;b&gt;API FL Studio&lt;/b&gt;&lt;br&gt;Algunas operaciones no están expuestas (p. ej. cargar plugins, audio o render). Se resuelven mediante GUI cuando sea posible." style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#4a2528;strokeColor=#fb7185;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="90" y="770" width="350" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="lim2" value="&lt;b&gt;Sandbox del controller&lt;/b&gt;&lt;br&gt;El script de hardware está restringido: no asumir filesystem, red ni subprocess. La comunicación externa pasa por MIDI SysEx." style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#4a2528;strokeColor=#fb7185;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="490" y="770" width="350" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="lim3" value="&lt;b&gt;Automatización visual&lt;/b&gt;&lt;br&gt;Ventanas, escalado, idioma, temas y diálogos pueden variar. Combinar UI Automation, visión y comprobación de estado; evitar coordenadas fijas." style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="90" y="960" width="350" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="lim4" value="&lt;b&gt;Inteligencia musical&lt;/b&gt;&lt;br&gt;Las métricas de audio ayudan, pero no equivalen a juicio artístico. Mantener escucha, evaluación iterativa y control del usuario." style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#453719;strokeColor=#fbbf24;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="490" y="960" width="350" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="roadmap" value="&lt;b&gt;Roadmap incremental recomendado&lt;/b&gt;" style="swimlane;html=1;rounded=1;startSize=34;fontStyle=1;fontSize=16;fillColor=#172f4f;strokeColor=#60a5fa;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="970" y="700" width="880" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="r0" value="&lt;b&gt;0 · Auditoría&lt;/b&gt;&lt;br&gt;Versión local, Git, tests, dependencias y baseline" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="770" width="360" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" value="&lt;b&gt;1 · GUI fiable&lt;/b&gt;&lt;br&gt;Ventanas, capturas, OCR, input y verificación" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#173b31;strokeColor=#4ade80;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1430" y="770" width="360" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" value="&lt;b&gt;2 · Plugins / presets&lt;/b&gt;&lt;br&gt;Plugin Picker y preset browser end-to-end" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="910" width="360" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="r3" value="&lt;b&gt;3 · Biblioteca&lt;/b&gt;&lt;br&gt;Indexar plugins, presets y samples; búsqueda semántica" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1430" y="910" width="360" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="r4" value="&lt;b&gt;4 · Audio&lt;/b&gt;&lt;br&gt;Loopback, métricas y evaluación" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1010" y="1050" width="360" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="r5" value="&lt;b&gt;5 · Productor IA&lt;/b&gt;&lt;br&gt;Planificar, componer, escuchar, criticar e iterar" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fontSize=13;spacing=8;fillColor=#1e293b;strokeColor=#64748b;fillColor=#38254f;strokeColor=#c084fc;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="1430" y="1050" width="360" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="safety" value="&lt;b&gt;Seguridad operativa:&lt;/b&gt; las operaciones destructivas (borrar pistas, sustituir presets, modificar proyectos o exportar/sobrescribir) requieren confirmación explícita. Usar snapshots, dry-run, logs y rollback siempre que sea posible." style="shape=note;whiteSpace=wrap;html=1;fillColor=#4a2528;strokeColor=#fb7185;fontSize=14;fontColor=#f1f5f9;" vertex="1" parent="1">
+          <mxGeometry x="80" y="1170" width="1740" height="100" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

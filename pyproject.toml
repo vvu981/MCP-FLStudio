@@ -80,6 +80,14 @@ audio-chords = [
     "scikit-learn",
     "typing-extensions",
 ]
+# GUI Automation Engine (Windows UI Automation, OpenCV vision, OCR)
+gui = [
+    "pywinauto>=0.6.8; sys_platform == 'win32'",
+    "opencv-python-headless>=4.9; sys_platform == 'win32'",
+    "numpy>=1.24",
+    "pillow>=10.0",
+    "rapidocr-onnxruntime>=1.3.0; sys_platform == 'win32'",
+]
 
 [project.scripts]
 fl-studio-mcp = "fl_studio_mcp.server:main"

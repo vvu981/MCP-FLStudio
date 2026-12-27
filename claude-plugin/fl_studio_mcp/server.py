@@ -33,16 +33,20 @@ from .protocol import port_from_fl_name, port_to_fl_name
 from .tools import arrange as arrange_tools
 from .tools import audio as audio_tools
 from .tools import bulk as bulk_tools
+from .tools import capabilities as capabilities_tools
 from .tools import chains as chains_tools
 from .tools import color as color_tools
 from .tools import compose as compose_tools
 from .tools import drums as drums_tools
 from .tools import export as export_tools
+from .tools import gui as gui_tools
+from .tools import loader as loader_tools
 from .tools import mix_doctor as mix_doctor_tools
 from .tools import mixing as mixing_tools
-from .tools import phase1 as phase1_tools
 from .tools import pattern as pattern_tools
+from .tools import phase1 as phase1_tools
 from .tools import pianoroll as pianoroll_tools
+from .tools import playlist as playlist_tools
 from .tools import plugin as plugin_tools
 from .tools import preset as preset_tools
 from .tools import presets as presets_tools
@@ -53,11 +57,6 @@ from .tools import steps as steps_tools
 from .tools import transport as transport_tools
 from .tools import undo as undo_tools
 from .tools import visual as visual_tools
-
-
-from .tools import capabilities as capabilities_tools
-from .tools import loader as loader_tools
-from .tools import playlist as playlist_tools
 from .tools import vst as vst_tools
 
 logger = logging.getLogger("fl_studio_mcp")
@@ -119,6 +118,7 @@ def build_server() -> FastMCP:
     playlist_tools.register(mcp)
     vst_tools.register(mcp)
     visual_tools.register(mcp)      # E-3: fl_screenshot (agent debugging)
+    gui_tools.register(mcp)         # Phase 1: verified GUI automation engine
     return mcp
 
 

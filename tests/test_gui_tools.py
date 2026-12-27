@@ -1,0 +1,291 @@
+"""MCP tool integration tests for fl_gui_* (mocked backends, no FL required)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+import pytest
+from fastmcp import Client
+from PIL import Image
+
+from fl_studio_mcp import safety
+from fl_studio_mcp.engines.gui import GUIConfig, create_gui_engine
+from fl_studio_mcp.engines.gui.exceptions import WindowNotFoundError
+from fl_studio_mcp.engines.gui.models import UIElementInfo, WindowInfo, WindowRect
+from fl_studio_mcp.server import build_server
+from fl_studio_mcp.tools import gui as gui_tools
+
+
+class _StubWindowBackend:
+    def __init__(self) -> None:
+        self.main_hwnd = 100
+        self.fg_hwnd = 100
+        self.minimized = False
+        self.uia_elements: list[UIElementInfo] = []
+
+    def find_main_window(self, class_name: str) -> int | None:
+        return self.main_hwnd
+
+    def get_window_info(self, hwnd: int, *, is_main: bool = False) -> WindowInfo:
+        if hwnd == self.main_hwnd:
+            return WindowInfo(
+                hwnd=self.main_hwnd,
+                pid=4242,
+                title="FL Studio 2025",
+                class_name="TFruityLoopsMainForm",
+                rect=WindowRect(100, 50, 1200, 800),
+                is_minimized=self.minimized,
+                is_visible=True,
+                is_foreground=(self.fg_hwnd == self.main_hwnd),
+                is_main_window=True,
+            )
+        if hwnd == 999:
+            return WindowInfo(
+                hwnd=999,
+                pid=7777,
+                title="Other",
+                class_name="Other",
+                rect=WindowRect(0, 0, 400, 300),
+                is_foreground=(self.fg_hwnd == 999),
+            )
+        raise WindowNotFoundError(f"Unknown hwnd {hwnd}")
+
+    def get_foreground_hwnd(self) -> int:
+        return self.fg_hwnd
+
+    def focus_window(self, hwnd: int) -> bool:
+        self.minimized = False
+        self.fg_hwnd = hwnd
+        return True
+
+    def list_process_windows(self, pid: int) -> list[WindowInfo]:
+        return [self.get_window_info(self.main_hwnd, is_main=True)]
+
+    def find_uia_elements(
+        self,
+        hwnd: int,
+        *,
+        title: str | None = None,
+        control_type: str | None = None,
+        max_elements: int = 60,
+    ) -> list[UIElementInfo]:
+        items = self.uia_elements
+        if title is not None:
+            items = [e for e in items if title.lower() in e.name.lower()]
+        return items[:max_elements]
+
+
+class _StubInputBackend:
+    def __init__(self) -> None:
+        self.events: list[tuple] = []
+
+    def move_mouse(self, x: int, y: int, *, duration_s: float = 0.0) -> None:
+        self.events.append(("move_mouse", x, y))
+
+    def click(
+        self,
+        x: int,
+        y: int,
+        *,
+        button: str = "left",
+        clicks: int = 1,
+        interval_s: float = 0.05,
+    ) -> None:
+        self.events.append(("click", x, y, button, clicks))
+
+    def scroll(self, clicks: int, *, x: int | None = None, y: int | None = None) -> None:
+        self.events.append(("scroll", clicks, x, y))
+
+    def press_key(self, key: str) -> None:
+        self.events.append(("press_key", key))
+
+    def hotkey(self, keys: tuple[str, ...]) -> None:
+        self.events.append(("hotkey", keys))
+
+    def type_text(self, text: str, *, interval_s: float = 0.01) -> None:
+        self.events.append(("type_text", text))
+
+
+class _StubCaptureBackend:
+    def __init__(self, frames: list[Image.Image]) -> None:
+        self.frames = list(frames)
+
+    def capture_region(self, rect: WindowRect | None) -> Image.Image:
+        frame = self.frames.pop(0) if len(self.frames) > 1 else self.frames[0]
+        if rect is not None and (frame.size[0] != rect.width or frame.size[1] != rect.height):
+            return frame.resize((rect.width, rect.height))
+        return frame
+
+    def save_png(self, image: Image.Image, path: Path) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        image.save(path, format="PNG")
+
+
+class _StubOCRBackend:
+    name = "stub_ocr"
+
+    def __init__(self, detections: list[tuple[list[tuple[float, float]], str, float]]) -> None:
+        self.detections = detections
+
+    def recognize(self, image):
+        return list(self.detections)
+
+
+@pytest.fixture
+def gui_env(tmp_path: Path):
+    base_img = Image.new("RGB", (1200, 800), (15, 20, 25))
+    changed_arr = np.zeros((800, 1200, 3), dtype=np.uint8)
+    changed_arr[40:240, 40:340] = [210, 210, 210]
+    changed_img = Image.fromarray(changed_arr)
+
+    wb = _StubWindowBackend()
+    wb.uia_elements.append(
+        UIElementInfo(
+            name="Options",
+            control_type="MenuItem",
+            automation_id="menu_options",
+            class_name="TMenuItem",
+            rect=WindowRect(150, 70, 60, 24),
+        )
+    )
+    ib = _StubInputBackend()
+    cb = _StubCaptureBackend(frames=[base_img, changed_img, changed_img])
+    ob = _StubOCRBackend([
+        ([(400.0, 200.0), (520.0, 200.0), (520.0, 240.0), (400.0, 240.0)], "Browser", 0.94),
+    ])
+    cfg = GUIConfig(
+        focus_settle_s=0.0,
+        action_delay_s=0.0,
+        default_timeout_s=0.1,
+        poll_interval_s=0.01,
+        shots_dir=tmp_path / "shots",
+    )
+    engine = create_gui_engine(
+        config=cfg,
+        window_backend=wb,
+        input_backend=ib,
+        capture_backend=cb,
+        ocr_backend=ob,
+    )
+    gui_tools.set_gui_engine(engine)
+    safety.set_dry_run(False)
+    try:
+        yield {"engine": engine, "wb": wb, "ib": ib, "cb": cb, "ob": ob, "tmp": tmp_path}
+    finally:
+        safety.set_dry_run(False)
+        gui_tools.set_gui_engine(None)
+
+
+async def _call(tool_name: str, args: dict | None = None) -> dict:
+    async with Client(build_server()) as client:
+        res = await client.call_tool(tool_name, args or {})
+    return res.data
+
+
+@pytest.mark.asyncio
+async def test_gui_tools_are_registered() -> None:
+    async with Client(build_server()) as client:
+        names = {t.name for t in await client.list_tools()}
+    expected = {
+        "fl_gui_get_window_info",
+        "fl_gui_focus_window",
+        "fl_gui_screenshot",
+        "fl_gui_find_text",
+        "fl_gui_find_image",
+        "fl_gui_click",
+        "fl_gui_double_click",
+        "fl_gui_move_mouse",
+        "fl_gui_press_key",
+        "fl_gui_hotkey",
+        "fl_gui_type_text",
+        "fl_gui_scroll",
+        "fl_gui_verify_workflow",
+    }
+    assert expected.issubset(names)
+
+
+@pytest.mark.asyncio
+async def test_window_info_focus_and_screenshot(gui_env) -> None:
+    info = await _call("fl_gui_get_window_info", {"include_uia": True})
+    assert info["ok"] is True
+    assert info["target_window"]["title"] == "FL Studio 2025"
+    assert info["result"]["uia_elements"][0]["name"] == "Options"
+
+    gui_env["wb"].minimized = True
+    gui_env["wb"].fg_hwnd = 999
+    focused = await _call("fl_gui_focus_window")
+    assert focused["ok"] is True
+    assert focused["result"]["focused"] is True
+
+    shot = await _call("fl_gui_screenshot", {"path": "snap.png"})
+    assert shot["ok"] is True
+    assert Path(shot["result"]["path"]).is_file()
+
+
+@pytest.mark.asyncio
+async def test_click_prioritizes_uia_then_ocr_then_coords(gui_env) -> None:
+    # 1. UIA target: Options rect=(150,70,60,24) -> center=(180,82)
+    r1 = await _call("fl_gui_click", {"uia_title": "Options"})
+    assert r1["ok"] is True
+    assert r1["result"]["matched_by"] == "uia"
+    assert gui_env["ib"].events[-1] == ("click", 180, 82, "left", 1)
+
+    # 2. OCR target: Browser at upscale=2.0 -> window-rel center (230,110) -> abs (330,160)
+    r2 = await _call("fl_gui_double_click", {"text": "Browser"})
+    assert r2["ok"] is True
+    assert r2["result"]["matched_by"] == "ocr"
+    assert gui_env["ib"].events[-1] == ("click", 330, 160, "left", 2)
+
+    # 3. Window-relative coordinates (10, 20) -> abs (110, 70)
+    r3 = await _call("fl_gui_click", {"x": 10, "y": 20})
+    assert r3["ok"] is True
+    assert r3["result"]["matched_by"] == "coordinates"
+    assert gui_env["ib"].events[-1] == ("click", 110, 70, "left", 1)
+
+
+@pytest.mark.asyncio
+async def test_find_text_and_find_image_tools(gui_env) -> None:
+    text_res = await _call("fl_gui_find_text", {"query": "Browser"})
+    assert text_res["ok"] is True
+    assert text_res["result"]["count"] == 1
+
+    tpl = np.full((20, 20, 3), 210, dtype=np.uint8)
+    tpl_path = gui_env["tmp"] / "patch.png"
+    Image.fromarray(tpl).save(tpl_path)
+    # Force capture frame to changed_img which contains the [210,210,210] patch
+    gui_env["cb"].frames = [gui_env["cb"].frames[-1]]
+    img_res = await _call("fl_gui_find_image", {"template_path": str(tpl_path), "confidence": 0.9})
+    assert img_res["ok"] is True
+    assert img_res["result"]["count"] >= 1
+
+
+@pytest.mark.asyncio
+async def test_keyboard_scroll_dry_run_and_destructive_guard(gui_env) -> None:
+    safety.set_dry_run(True)
+    dry = await _call("fl_gui_press_key", {"key": "f6"})
+    assert dry["ok"] is True
+    assert dry["status"] == "DRY_RUN"
+    assert gui_env["ib"].events == []
+    safety.set_dry_run(False)
+
+    blocked = await _call("fl_gui_hotkey", {"keys": ["alt", "f4"]})
+    assert blocked["ok"] is False
+    assert blocked["status"] == "CONFIRMATION_REQUIRED"
+
+    ok_key = await _call("fl_gui_type_text", {"text": "Serum", "verify_visual": False})
+    assert ok_key["ok"] is True
+    assert gui_env["ib"].events[-1] == ("type_text", "Serum")
+
+    ok_scroll = await _call(
+        "fl_gui_scroll", {"clicks": -3, "x": 100, "y": 100, "verify_visual": False}
+    )
+    assert ok_scroll["ok"] is True
+    assert gui_env["ib"].events[-1] == ("scroll", -3, 200, 150)
+
+
+@pytest.mark.asyncio
+async def test_verify_workflow_tool(gui_env) -> None:
+    res = await _call("fl_gui_verify_workflow", {"toggle_key": "f6", "restore": True})
+    assert res["ok"] is True
+    assert res["verification"]["verified"] is True

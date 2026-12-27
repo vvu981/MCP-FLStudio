@@ -6,12 +6,12 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
   workflow_dispatch:
 
 # A newer push to the same pull request replaces the run in progress, so runs
-# do not pile up and compete for the few macOS runners. Runs on main are kept.
+# do not pile up and compete for the few macOS runners. Push runs are kept.
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

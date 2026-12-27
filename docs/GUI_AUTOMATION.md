@@ -72,6 +72,12 @@ Variables de entorno opcionales:
      ```
   3. Verifica que `ok` sea `true`, `verification.verified` sea `true`, aparezcan textos en `result.ocr_sample` y el Channel Rack haya alternado (`F6`) y vuelto a su estado inicial.
 
+## GitHub Actions
+
+- `ci.yml` ejecuta lint y pruebas automatizadas en pushes, pull requests y bajo demanda. No requiere una instancia real de FL Studio.
+- `release.yml` construye wheel y sdist al publicar una release de GitHub y los adjunta a esa release; no publica en PyPI ni en el MCP Registry oficial.
+- `gui-smoke.yml` permite lanzar la prueba visual real desde **Actions > FL Studio GUI smoke > Run workflow** en `main`. Requiere un runner Windows propio con la etiqueta adicional `flstudio`, FL Studio abierto y el runner ejecutándose en la misma sesión de escritorio iniciada. No lo registres como servicio de Windows: el servicio no puede interactuar con la ventana gráfica. La prueba pulsa F6 y restaura la vista; no carga plugins ni altera el proyecto.
+
 ## Fase 2: Plugin Picker y presets
 
 La carga GUI es opt-in y requiere confirmación explícita:

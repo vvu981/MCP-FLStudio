@@ -1,0 +1,30 @@
+name: FL Studio GUI smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gui-smoke:
+    if: github.ref == 'refs/heads/main'
+    # Register a self-hosted Windows runner with the custom "flstudio" label.
+    # It must run interactively in the same logged-in desktop session as FL Studio.
+    runs-on: [self-hosted, Windows, flstudio]
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install GUI test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev,gui]"
+      - name: Run the live FL Studio smoke test
+        env:
+          FLSTUDIO_GUI_SHOTS_DIR: ${{ runner.temp }}\flstudio-gui-shots
+        run: python scripts/manual_gui_smoke.py

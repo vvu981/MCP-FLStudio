@@ -86,4 +86,6 @@ El primer comando es solo `DRY_RUN`. `--confirmed` permite cambiar el proyecto.
 El flujo valida el nombre contra la base instalada o el catálogo local de presets,
 abre el buscador, exige coincidencias OCR exactas y reporta si la verificación
 nativa no pudo confirmar el resultado. No ejecuta carga destructiva ni pisa
-proyectos sin confirmación.
+proyectos sin confirmación. Al cargar plugins, solo permite temporalmente la
+ventana `TPlugListForm` que abre F8; cualquier otro diálogo inesperado sigue
+bloqueando la interacción.

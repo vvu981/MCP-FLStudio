@@ -370,6 +370,7 @@ class InputController:
         auto_focus: bool = True,
         destructive: bool = False,
         confirmed: bool = False,
+        allowed_dialog_hwnds: set[int] | None = None,
         dry_run: bool = False,
     ) -> dict[str, Any]:
         if button not in ("left", "right", "middle"):
@@ -377,7 +378,10 @@ class InputController:
         if clicks not in (1, 2, 3):
             raise InputGuardError(f"Unsupported click count: {clicks!r}")
         win = self.ensure_safe_target(
-            auto_focus=auto_focus, destructive=destructive, confirmed=confirmed
+            auto_focus=auto_focus,
+            destructive=destructive,
+            confirmed=confirmed,
+            allowed_dialog_hwnds=allowed_dialog_hwnds,
         )
         abs_x, abs_y = self.resolve_coordinates(x, y, relative=relative, window=win)
         payload = {
@@ -450,12 +454,16 @@ class InputController:
         auto_focus: bool = True,
         destructive: bool = False,
         confirmed: bool = False,
+        allowed_dialog_hwnds: set[int] | None = None,
         dry_run: bool = False,
     ) -> dict[str, Any]:
         if not str(key).strip():
             raise InputGuardError("key must not be empty.")
         self.ensure_safe_target(
-            auto_focus=auto_focus, destructive=destructive, confirmed=confirmed
+            auto_focus=auto_focus,
+            destructive=destructive,
+            confirmed=confirmed,
+            allowed_dialog_hwnds=allowed_dialog_hwnds,
         )
         payload = {"key": key, "dry_run": dry_run}
         if not dry_run:
@@ -494,12 +502,16 @@ class InputController:
         auto_focus: bool = True,
         destructive: bool = False,
         confirmed: bool = False,
+        allowed_dialog_hwnds: set[int] | None = None,
         dry_run: bool = False,
     ) -> dict[str, Any]:
         if not text:
             raise InputGuardError("text must not be empty.")
         self.ensure_safe_target(
-            auto_focus=auto_focus, destructive=destructive, confirmed=confirmed
+            auto_focus=auto_focus,
+            destructive=destructive,
+            confirmed=confirmed,
+            allowed_dialog_hwnds=allowed_dialog_hwnds,
         )
         payload = {"length": len(text), "dry_run": dry_run}
         if not dry_run:

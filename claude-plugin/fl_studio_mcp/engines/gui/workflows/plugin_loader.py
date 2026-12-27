@@ -81,20 +81,32 @@ def load_plugin_from_picker(
         engine.input.press_key("f8")
         deadline = time.monotonic() + max(0.5, timeout_s)
         picker_open = False
+        allowed_picker_hwnds: set[int] = set()
         while time.monotonic() < deadline:
             if engine.input.cancel_event.is_set():
                 raise GUIError("Operation cancelled.", code="OPERATION_CANCELLED")
+            picker_windows = [
+                item
+                for item in engine.window_manager.list_secondary_windows()
+                if item.class_name == "TPlugListForm"
+            ]
+            allowed_picker_hwnds.update(item.hwnd for item in picker_windows)
             cap = engine.vision.capture(save=False, window=win)
-            text = engine.ocr.extract_text(cap)
-            if text:
+            if picker_windows and engine.ocr.extract_text(cap):
                 picker_open = True
                 break
             time.sleep(engine.config.poll_interval_s)
 
         if not picker_open:
-            raise VerificationError("Plugin Picker did not become visible after F8.")
+            raise VerificationError(
+                "The expected FL Studio Plugin Picker window (TPlugListForm) "
+                "did not become visible after F8."
+            )
 
-        engine.input.type_text(clean_name)
+        engine.input.type_text(
+            clean_name,
+            allowed_dialog_hwnds=allowed_picker_hwnds,
+        )
         time.sleep(max(0.1, engine.config.action_delay_s))
 
         cap = engine.vision.capture(save=False, window=win)
@@ -130,8 +142,16 @@ def load_plugin_from_picker(
             ).to_dict()
 
         hit = exact[0]
-        engine.input.click(hit.center_x, hit.center_y, relative=True)
-        engine.input.press_key("enter")
+        engine.input.click(
+            hit.center_x,
+            hit.center_y,
+            relative=True,
+            allowed_dialog_hwnds=allowed_picker_hwnds,
+        )
+        engine.input.press_key(
+            "enter",
+            allowed_dialog_hwnds=allowed_picker_hwnds,
+        )
 
         verification_deadline = time.monotonic() + max(0.5, timeout_s)
         verified = False

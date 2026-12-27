@@ -305,6 +305,44 @@ def test_input_controller_cancel_and_wait_until(tmp_path: Path) -> None:
         engine.input.wait_until(lambda: False, timeout_s=0.03, poll_interval_s=0.01)
 
 
+def test_input_controller_allows_only_explicit_dialog_handles(tmp_path: Path) -> None:
+    wb = FakeWindowBackend()
+    wb.secondary.extend([
+        WindowInfo(
+            hwnd=401,
+            pid=4242,
+            title="PlugList",
+            class_name="TPlugListForm",
+            rect=WindowRect(200, 150, 500, 300),
+            is_foreground=True,
+            owner_hwnd=100,
+        ),
+        WindowInfo(
+            hwnd=402,
+            pid=4242,
+            title="Confirm overwrite",
+            class_name="TMessageForm",
+            rect=WindowRect(300, 200, 400, 200),
+            is_foreground=False,
+            owner_hwnd=100,
+        ),
+    ])
+    ib = FakeInputBackend()
+    engine = create_gui_engine(
+        config=_make_config(tmp_path),
+        window_backend=wb,
+        input_backend=ib,
+    )
+
+    with pytest.raises(UnexpectedWindowError):
+        engine.input.press_key("enter", allowed_dialog_hwnds={401})
+    assert ib.events == []
+
+    wb.secondary.pop()
+    engine.input.press_key("enter", allowed_dialog_hwnds={401})
+    assert ib.events == [("press_key", "enter")]
+
+
 def test_vision_compare_and_template_matching(tmp_path: Path) -> None:
     img_a = np.zeros((800, 1200, 3), dtype=np.uint8)
     img_b = img_a.copy()
@@ -587,7 +625,21 @@ def test_plugin_picker_workflow_searches_and_clicks_exact_result(tmp_path: Path)
         )
     )
     wb = FakeWindowBackend(fl_present=True, fg_hwnd=100)
-    ib = FakeInputBackend()
+    def open_plugin_picker(action: str, *args) -> None:
+        if action == "press_key" and args == ("f8",):
+            wb.secondary.append(
+                WindowInfo(
+                    hwnd=303,
+                    pid=4242,
+                    title="PlugList",
+                    class_name="TPlugListForm",
+                    rect=WindowRect(300, 180, 600, 500),
+                    is_foreground=True,
+                    owner_hwnd=100,
+                )
+            )
+
+    ib = FakeInputBackend(on_action=open_plugin_picker)
     cb = FakeCaptureBackend(frames=[base, picker, selected, selected])
     ob = FakeOCRBackend([
         ([(400.0, 200.0), (520.0, 200.0), (520.0, 240.0), (400.0, 240.0)], "Vital", 0.96),

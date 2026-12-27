@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- Add guarded GUI workflows for loading installed plugins and catalogued FL Studio/Serum presets, with explicit confirmation and verification reporting.
+- Run the automated suite with a 90% global coverage gate in CI, and add an opt-in GUI smoke workflow for an interactive self-hosted Windows runner.
+- Attach built wheel and source archives to GitHub Releases instead of publishing them to PyPI or the MCP Registry.
 - Preserve active EQ filters when applying EQ intents.
 - Audio tools (`fl_reference_match`, `fl_analyze_audio`, `fl_extract_melody`, `fl_extract_chords`, `fl_extract_drums`) now refuse files that aren't audio (a `.flp`, a video, a renamed file) with a clear message, instead of handing them to ffmpeg, which could hang the whole server until a restart. Accepted: WAV, MP3, FLAC, OGG, AIFF.
 - `fl_apply_eq_intent` on a FabFilter Pro-Q slot now says how to make the move with `fl_plugin_find_params` / `fl_plugin_set_param` instead of only refusing.

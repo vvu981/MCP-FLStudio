@@ -355,10 +355,11 @@ async def test_load_preset_catalog_confirmation_and_dry_run(
     safety.set_dry_run(True)
     dry = await _call(
         "fl_gui_load_preset",
-        {"plugin_name": "Serum", "preset_name": "Bright Pluck", "confirmed": True},
+        {"plugin_name": "Serum", "preset_name": "bright pluck", "confirmed": True},
     )
     assert dry["ok"] is True
     assert dry["status"] == "DRY_RUN"
+    assert dry["result"]["preset"] == "Bright Pluck"
     safety.set_dry_run(False)
 
 

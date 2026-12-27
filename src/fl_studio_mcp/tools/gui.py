@@ -40,6 +40,11 @@ def set_gui_engine(engine: GUIEngine | None) -> None:
         _engine = engine
 
 
+def _find_catalog_name(names: list[str], requested: str) -> str | None:
+    """Return the first case-insensitive catalog match, preserving its spelling."""
+    return next((name for name in names if name.lower() == requested.lower()), None)
+
+
 def _parse_region(region: list[int] | None) -> WindowRect | None:
     if region is None:
         return None
@@ -706,8 +711,8 @@ def register(mcp: FastMCP) -> None:
 
         category = "generators" if as_generator else "effects"
         names = catalog.get(category, [])
-        exact_names = [item for item in names if item.lower() == clean_name.lower()]
-        if not exact_names:
+        canonical_name = _find_catalog_name(names, clean_name)
+        if canonical_name is None:
             available = names[:30]
             return GUIActionResult(
                 ok=False,
@@ -726,7 +731,6 @@ def register(mcp: FastMCP) -> None:
                 duration_ms=int((time.monotonic() - started) * 1000),
             ).to_dict()
 
-        canonical_name = exact_names[0]
         before_channels = None
         bridge = None
         if not safety.is_dry_run():
@@ -872,8 +876,8 @@ def register(mcp: FastMCP) -> None:
             for values in catalog.get("presets", {}).values()
             for name in values
         ]
-        exact = [item for item in names if item.lower() == preset_name.lower()]
-        if not exact:
+        canonical_name = _find_catalog_name(names, preset_name)
+        if canonical_name is None:
             return GUIActionResult(
                 ok=False,
                 status="PRESET_NOT_IN_CATALOG",
@@ -891,7 +895,7 @@ def register(mcp: FastMCP) -> None:
         res = load_preset_from_plugin(
             engine,
             plugin_name=plugin_name,
-            preset_name=exact[0],
+            preset_name=canonical_name,
             confirmed=confirmed,
             dry_run=safety.is_dry_run(),
             timeout_s=timeout_s,
@@ -913,7 +917,8 @@ def register(mcp: FastMCP) -> None:
                 if str(info.get(key, "")).strip()
             ]
             native_verified = any(
-                exact[0].lower() in candidate.lower() or candidate.lower() in exact[0].lower()
+                canonical_name.lower() in candidate.lower()
+                or candidate.lower() in canonical_name.lower()
                 for candidate in candidates
             )
             native_details = {"reported_names": candidates, "info": info}

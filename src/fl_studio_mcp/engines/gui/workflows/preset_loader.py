@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from ..exceptions import GUIError, VerificationError
 from ..models import GUIActionResult, VerificationResult
+from ._selection import activate_ocr_match, find_ocr_match, wait_for_visual_change
 
 if TYPE_CHECKING:
     from ... import GUIEngine
@@ -125,13 +126,7 @@ def load_preset_from_plugin(
         time.sleep(max(0.1, engine.config.action_delay_s))
 
         cap = engine.vision.capture(save=False, window=win)
-        preset_hits = engine.ocr.find_text(
-            cap, preset, exact=True, case_sensitive=False
-        )
-        if not preset_hits:
-            preset_hits = engine.ocr.find_text(
-                cap, preset, exact=False, case_sensitive=False
-            )
+        preset_hits = find_ocr_match(engine, cap, preset)
         if not preset_hits:
             return GUIActionResult(
                 ok=False,
@@ -144,38 +139,37 @@ def load_preset_from_plugin(
             ).to_dict()
 
         hit = preset_hits[0]
-        engine.input.click(hit.center_x, hit.center_y, relative=True)
-        engine.input.press_key("enter")
+        activate_ocr_match(engine, hit)
 
-        deadline = time.monotonic() + max(0.5, timeout_s)
-        while time.monotonic() < deadline:
-            after = engine.vision.capture(save=False, window=win)
-            diff = engine.vision.compare(before, after)
-            if diff.changed:
-                return GUIActionResult(
-                    ok=True,
-                    status="OK",
-                    action=action,
-                    target_window=win.to_dict(),
-                    result={
-                        "plugin": plugin,
-                        "preset": preset,
-                        "matched_text": hit.text,
-                        "matched_confidence": hit.confidence,
-                    },
-                    verification=VerificationResult(
-                        verified=True,
-                        method="visual_diff",
-                        details=diff.to_dict(),
-                    ),
-                    duration_ms=int((time.monotonic() - started) * 1000),
-                ).to_dict()
-            time.sleep(engine.config.poll_interval_s)
-
-        raise VerificationError(
-            "The preset was selected, but the plugin interface did not "
-            "produce a measurable visual change."
+        diff = wait_for_visual_change(
+            engine,
+            before,
+            win,
+            timeout_s=timeout_s,
         )
+        if diff is None:
+            raise VerificationError(
+                "The preset was selected, but the plugin interface did not "
+                "produce a measurable visual change."
+            )
+        return GUIActionResult(
+            ok=True,
+            status="OK",
+            action=action,
+            target_window=win.to_dict(),
+            result={
+                "plugin": plugin,
+                "preset": preset,
+                "matched_text": hit.text,
+                "matched_confidence": hit.confidence,
+            },
+            verification=VerificationResult(
+                verified=True,
+                method="visual_diff",
+                details=diff.to_dict(),
+            ),
+            duration_ms=int((time.monotonic() - started) * 1000),
+        ).to_dict()
     except GUIError as exc:
         target = None
         with contextlib.suppress(GUIError):

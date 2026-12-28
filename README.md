@@ -20,6 +20,7 @@
 `flstudio-mcp` is a Model Context Protocol (MCP) server that connects FL Studio to AI assistants: Claude Code, Claude Desktop, Cursor, Codex, or any other MCP client. Ask for a mix diagnosis, a vocal chain, a chord progression in a particular scale, or a full arrangement, and the assistant carries it out inside your open FL Studio project through FL's scripting API and a set of calibrated, safety-checked tools.
 
 - **118 tools** for native control, GUI automation, live audio analysis, local library search, the mixer, plugins, piano roll, patterns and transport
+- **Producer workflow prompt** for planning, composing, verifying and iterating through those tools with bounded cycles and explicit safety gates
 - **One-command setup on macOS**, with no MIDI configuration
 - **Every change can be undone**, and an undo never touches a different project
 - **Windows and macOS**, FL Studio 2025 and 2026
@@ -95,6 +96,7 @@ release: `uvx --from git+https://github.com/rosasynthesiz/flstudio-mcp fl-studio
 - **Drum patterns in the step sequencer**: read or set a channel's steps in the current pattern, e.g. `x...x...x...x...`, reversible like every other change.
 - **Note and chord writing** into the piano roll, with quantize to a grid (for new notes and existing ones).
 - **Composition in any scale or mode** — Western modes, pentatonic, ragas, maqam, and beyond — through the scale composer, where Claude supplies the notes for the requested scale.
+- **Producer session prompt** — `fl_producer_session` guides an AI client through project inspection, an approved production plan, incremental edits, measurable critique and a bounded improvement loop. It reuses existing tools; it does not add a server-hosted LLM or persistent session state.
 
 ### Audio analysis
 - Tempo and key estimation from an audio file.
@@ -103,7 +105,7 @@ release: `uvx --from git+https://github.com/rosasynthesiz/flstudio-mcp fl-studio
 - **Chords-to-MIDI** transcription of polyphonic audio (keys, piano, guitar) with Spotify's Basic Pitch, as notes for the piano roll or a `.mid` file.
 - **Drums to MIDI**: a drum loop or stem to kick, snare, clap, closed and open hi-hat, aligned to the beat, as a `.mid` or straight into the step sequencer of the channels you choose (one undo step).
 
-The server exposes 118 tools, plus 6 live resources (project, mixer, transport, channels, patterns, status) that Claude can read directly.
+The server exposes 118 tools, one producer workflow prompt, and 6 live resources (project, mixer, transport, channels, patterns, status) that an MCP client can use directly.
 
 ## What sets it apart
 

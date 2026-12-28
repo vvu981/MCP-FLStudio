@@ -29,6 +29,7 @@ from fastmcp import FastMCP
 
 from . import __version__
 from .connection import list_ports
+from .prompts import producer as producer_prompts
 from .protocol import port_from_fl_name, port_to_fl_name
 from .tools import arrange as arrange_tools
 from .tools import audio as audio_tools
@@ -86,6 +87,10 @@ LIMITS YOU SHOULD KNOW ABOUT (these are FL API limitations, not server bugs)
 
 When the user asks for something outside these limits, explain the limit
 clearly rather than retrying.
+
+For an end-to-end production request, use the `fl_producer_session` prompt.
+It guides the client model through planning, approved changes, verification,
+and bounded evaluation; the server does not run or persist an autonomous agent.
 """
 
 
@@ -125,6 +130,7 @@ def build_server() -> FastMCP:
     vst_tools.register(mcp)
     visual_tools.register(mcp)      # E-3: fl_screenshot (agent debugging)
     gui_tools.register(mcp)         # Phase 1: verified GUI automation engine
+    producer_prompts.register(mcp)  # Phase 6: client-side production workflow
     return mcp
 
 

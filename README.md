@@ -2,7 +2,7 @@
 
 **The MCP server for FL Studio (Fruity Loops): AI mixing, mix diagnosis, plugin control, piano roll and drum patterns, in plain language.**
 
-**Website:** [rosasynthesiz.com/products/fl-studio-mcp](https://rosasynthesiz.com/products/fl-studio-mcp): what it does, all 111 tools and setup.
+**Website:** [rosasynthesiz.com/products/fl-studio-mcp](https://rosasynthesiz.com/products/fl-studio-mcp): what it does, all 116 tools and setup.
 
 [![PyPI](https://img.shields.io/pypi/v/fl-studio-mcp)](https://pypi.org/project/fl-studio-mcp/)
 ![status](https://img.shields.io/badge/status-beta-yellow)
@@ -19,7 +19,7 @@
 
 `flstudio-mcp` is a Model Context Protocol (MCP) server that connects FL Studio to AI assistants: Claude Code, Claude Desktop, Cursor, Codex, or any other MCP client. Ask for a mix diagnosis, a vocal chain, a chord progression in a particular scale, or a full arrangement, and the assistant carries it out inside your open FL Studio project through FL's scripting API and a set of calibrated, safety-checked tools.
 
-- **111 tools** for native control, GUI automation, the mixer, plugins, piano roll, patterns and transport
+- **116 tools** for native control, GUI automation, local library search, the mixer, plugins, piano roll, patterns and transport
 - **One-command setup on macOS**, with no MIDI configuration
 - **Every change can be undone**, and an undo never touches a different project
 - **Windows and macOS**, FL Studio 2025 and 2026
@@ -83,6 +83,11 @@ release: `uvx --from git+https://github.com/rosasynthesiz/flstudio-mcp fl-studio
 - **Batch parameter changes** — `fl_plugin_set_params` sets several knobs of one plugin in a single paced burst and one undo step; `fl_rollback_last_change` puts them all back together.
 - **Chain suggestions** and **preset recommendations** drawn from your actual installed library — read directly from FL's plugin database and preset folders on disk, so recommendations are limited to what you own.
 
+### Local music library
+- Index installed plugins, FL/Serum presets, and sample filenames with `fl_library_index`; query results with `fl_library_search`.
+- Search runs locally. Optional multilingual embeddings improve matching by description, with lexical fallback when embeddings are not installed or indexed. A model download is opt-in; the index stores metadata and vectors, not copies of your files.
+- See [the music library guide](docs/MUSIC_LIBRARY.md) for sample-folder configuration and semantic-search setup.
+
 ### Composition
 - **Multi-track MIDI export** — generate a complete arrangement as a standard MIDI file to import.
 - **Multi-pattern arrangement** — create, name, clone, and mark sections.
@@ -97,17 +102,18 @@ release: `uvx --from git+https://github.com/rosasynthesiz/flstudio-mcp fl-studio
 - **Chords-to-MIDI** transcription of polyphonic audio (keys, piano, guitar) with Spotify's Basic Pitch, as notes for the piano roll or a `.mid` file.
 - **Drums to MIDI**: a drum loop or stem to kick, snare, clap, closed and open hi-hat, aligned to the beat, as a `.mid` or straight into the step sequencer of the channels you choose (one undo step).
 
-The server exposes 111 tools, plus 6 live resources (project, mixer, transport, channels, patterns, status) that Claude can read directly.
+The server exposes 116 tools, plus 6 live resources (project, mixer, transport, channels, patterns, status) that Claude can read directly.
 
 ## What sets it apart
 
-flstudio-mcp is built as a mixing and production assistant, not only a note sender. It diagnoses and repairs a whole mix, makes decisions from real measured levels rather than guesswork, and is aware of your actual plugin and preset library when it makes suggestions. Every change that touches the project is shown before it is applied, logged, and reversible.
+flstudio-mcp is built as a mixing and production assistant, not only a note sender. It diagnoses and repairs a whole mix, makes decisions from real measured levels rather than guesswork, and is aware of your actual plugin, preset, and sample library when it makes suggestions. Every change that touches the project is shown before it is applied, logged, and reversible.
 
 ## Limitations
 
 These are properties of FL Studio's scripting API, stated plainly:
 
 - **Plugins, audio files, and rendering are UI-only.** FL's API cannot load a plugin, load an audio file, or render audio. The plugin and preset tools therefore *suggest* — you load the chosen plugin or preset, and Claude then configures it. Audio export is done manually (File > Export); Claude can analyze the rendered file afterward.
+- **Library search describes names and folder metadata, not sound.** Optional local embeddings improve matching of plugin, preset, and sample names; samples and preset files are not acoustically analyzed.
 - **Only some plugin parameters accept arbitrary values.** Levels and gains do; stepped parameters (filter types, orders, selectors) snap to their own grid steps, so an off-grid request cannot land; some parameters (Fruity Parametric EQ 2's band widths) ignore writes entirely. The parameter tools re-read and retry, then report `verified: false` with a `hint` and the value FL actually holds, instead of echoing the request as if it had landed.
 - **Note writing is armed once per session.** A generated pyscript writes notes into the piano roll; FL exposes no API to run a pyscript, so you run "MCP_Apply" once from the piano roll's scripting menu at the start of a session.
 - **Micro-tonal and gamaka-heavy music is approximated.** Scales with intervals smaller than a semitone (e.g. Arabic maqam) are rounded to the nearest semitone, and traditions built on gamaka/ornamentation (e.g. Carnatic) get the *scale framework* — the correct swaras and intervals — not gamaka or micro-tonal rendering. That's a limit of 12-tone MIDI, not of the tools.
@@ -233,7 +239,7 @@ Or in one line from your terminal:
 claude plugin install rosa-fl-studio --marketplace rosasynthesiz/flstudio-mcp
 ```
 
-The plugin lives in the `claude-plugin/` folder. It adds the `flstudio` MCP server with all 111 tools and a skill that teaches Claude how to use them.
+The plugin lives in the `claude-plugin/` folder. It adds the `flstudio` MCP server with all 116 tools and a skill that teaches Claude how to use them.
 
 - **What runs:** Claude Code starts `uv run` on `claude-plugin/server.py`, a bundled copy of this server, with the dependency versions pinned in `claude-plugin/uv.lock`. `uv` downloads those pinned packages from PyPI the first time it runs, as prebuilt wheels only.
 - **What it needs:** [uv](https://docs.astral.sh/uv/) installed, Python 3.11 or 3.12 already installed (the plugin does not download Python), and FL Studio 2025 or newer. Do the one-time setup described in [Setup](#setup) first (macOS: `fl-studio-mcp setup`; Windows: loopMIDI ports and the MIDI Settings step). Without it, `fl_ping` tells Claude which step is missing.
@@ -271,7 +277,7 @@ Plain-language prompts:
 
 ## Tools
 
-111 tools, grouped by area.
+116 tools, grouped by area.
 
 ### Transport
 
@@ -341,10 +347,19 @@ All plugin tools also reach channel-rack instruments: pass `slot=-1` and the cha
 
 - `fl_list_presets` — List preset names from your FL Studio and Serum 2 preset folders.
 - `fl_suggest_preset` — Suggest presets from your own library that match a description.
+- `fl_library_index` — Index local plugin, preset, and sample metadata; embeddings are optional.
+- `fl_library_search` — Search the local library with hybrid semantic/lexical ranking when embeddings are available.
+- `fl_library_status` — Show local index counts without rescanning folders.
 - `fl_list_chains` — List the built-in processing-chain recipes (vocal, drum bus, bass, master).
 - `fl_list_installed_plugins` — List the plugins installed in FL Studio, de-duplicated and categorized.
 - `fl_setup_chain` — Plan a processing chain over a track's existing plugins.
 - `fl_plugin_preset` — Read a plugin's preset (info) or step to the next/previous one; navigation has no rollback.
+
+### Local music library
+
+- `fl_library_index` — Index installed plugins, FL/Serum preset metadata, and sample filenames locally.
+- `fl_library_search` — Search the index with lexical ranking and optional local multilingual embeddings.
+- `fl_library_status` — Show indexed item counts and embedding availability.
 
 ### Routing
 

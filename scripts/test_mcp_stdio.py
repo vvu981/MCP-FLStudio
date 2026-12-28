@@ -71,9 +71,58 @@ def main() -> int:
         check("tools/list returns %d tools" % EXPECTED_TOOLS, len(tools) == EXPECTED_TOOLS,
               "got %d" % len(tools))
 
-        send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
+        send({"jsonrpc": "2.0", "id": 3, "method": "prompts/list"})
+        prompts = answer(3).get("result", {}).get("prompts", [])
+        check("prompts/list exposes fl_producer_session",
+              any(p.get("name") == "fl_producer_session" for p in prompts),
+              "got %d prompts" % len(prompts))
+
+        send({"jsonrpc": "2.0", "id": 4, "method": "prompts/get",
+              "params": {"name": "fl_producer_session", "arguments": {
+                  "brief": "Create a short ambient intro",
+                  "max_iterations": "2",
+              }}})
+        producer_response = answer(4)
+        producer = producer_response.get("result", {})
+        messages = producer.get("messages", [])
+        prompt_text = "\n".join(
+            m.get("content", {}).get("text", "")
+            for m in messages if isinstance(m.get("content"), dict)
+        )
+        check("producer prompt includes brief, iteration cap, and default audio denial",
+              "Create a short ambient intro" in prompt_text
+              and "ciclos de evaluación y mejora: 2" in prompt_text
+              and "La captura de audio en vivo NO está autorizada" in prompt_text,
+              str(producer_response)[:300])
+
+        send({"jsonrpc": "2.0", "id": 5, "method": "prompts/get",
+              "params": {"name": "fl_producer_session", "arguments": {
+                  "brief": "Create a short ambient intro",
+                  "audio_capture_authorized": "true",
+              }}})
+        authorized = answer(5).get("result", {})
+        authorized_text = "\n".join(
+            m.get("content", {}).get("text", "")
+            for m in authorized.get("messages", [])
+            if isinstance(m.get("content"), dict)
+        )
+        check("producer prompt reflects explicit audio authorization",
+              "El usuario ha autorizado explícitamente capturar audio de salida en vivo"
+              in authorized_text,
+              "got %d prompt messages" % len(authorized.get("messages", [])))
+
+        send({"jsonrpc": "2.0", "id": 6, "method": "prompts/get",
+              "params": {"name": "fl_producer_session", "arguments": {
+                  "brief": "Create a short ambient intro",
+                  "max_iterations": "6",
+              }}})
+        invalid_prompt = answer(6)
+        check("producer prompt rejects iteration budgets above five",
+              "error" in invalid_prompt, str(invalid_prompt)[:200])
+
+        send({"jsonrpc": "2.0", "id": 7, "method": "tools/call",
               "params": {"name": "fl_ping", "arguments": {}}})
-        ping = answer(3)
+        ping = answer(7)
         check("fl_ping answers (FL is not running here)", "result" in ping or "error" in ping,
               str(ping)[:120])
     except queue.Empty:

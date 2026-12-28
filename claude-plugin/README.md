@@ -1,6 +1,6 @@
 # FL Studio MCP (Claude plugin)
 
-Control FL Studio from Claude. The plugin starts a local MCP server with 118 tools: diagnose a mix, analyze live Windows audio output, adjust mixer levels and plugin parameters, write drum patterns and piano roll notes, search your local plugin/preset/sample library, load installed plugins/presets through verified GUI workflows, set tempo and arrange patterns. Every change is logged and can be rolled back. It runs on your own computer and talks to FL Studio over virtual MIDI. Optional library embeddings run locally; downloading the model requires an explicit tool argument. Live audio capture is opt-in, bounded to 30 seconds, and not saved.
+Control FL Studio from Claude. The plugin starts a local MCP server with 118 tools and a producer-session prompt: diagnose a mix, analyze live Windows audio output, adjust mixer levels and plugin parameters, write drum patterns and piano roll notes, search your local plugin/preset/sample library, load installed plugins/presets through verified GUI workflows, set tempo and arrange patterns. The prompt guides planning and bounded iteration using these existing tools; it does not add a server-hosted model or persistent session state. Every change is logged and can be rolled back. It runs on your own computer and talks to FL Studio over virtual MIDI. Optional library embeddings run locally; downloading the model requires an explicit tool argument. Live audio capture is opt-in, bounded to 30 seconds, and not saved.
 
 ## Requirements
 

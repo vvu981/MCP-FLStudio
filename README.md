@@ -2,7 +2,7 @@
 
 **The MCP server for FL Studio (Fruity Loops): AI mixing, mix diagnosis, plugin control, piano roll and drum patterns, in plain language.**
 
-**Website:** [rosasynthesiz.com/products/fl-studio-mcp](https://rosasynthesiz.com/products/fl-studio-mcp): what it does, all 116 tools and setup.
+**Website:** [rosasynthesiz.com/products/fl-studio-mcp](https://rosasynthesiz.com/products/fl-studio-mcp): what it does, all 118 tools and setup.
 
 [![PyPI](https://img.shields.io/pypi/v/fl-studio-mcp)](https://pypi.org/project/fl-studio-mcp/)
 ![status](https://img.shields.io/badge/status-beta-yellow)
@@ -19,7 +19,7 @@
 
 `flstudio-mcp` is a Model Context Protocol (MCP) server that connects FL Studio to AI assistants: Claude Code, Claude Desktop, Cursor, Codex, or any other MCP client. Ask for a mix diagnosis, a vocal chain, a chord progression in a particular scale, or a full arrangement, and the assistant carries it out inside your open FL Studio project through FL's scripting API and a set of calibrated, safety-checked tools.
 
-- **116 tools** for native control, GUI automation, local library search, the mixer, plugins, piano roll, patterns and transport
+- **118 tools** for native control, GUI automation, live audio analysis, local library search, the mixer, plugins, piano roll, patterns and transport
 - **One-command setup on macOS**, with no MIDI configuration
 - **Every change can be undone**, and an undo never touches a different project
 - **Windows and macOS**, FL Studio 2025 and 2026
@@ -98,11 +98,12 @@ release: `uvx --from git+https://github.com/rosasynthesiz/flstudio-mcp fl-studio
 
 ### Audio analysis
 - Tempo and key estimation from an audio file.
+- **Live output analysis (Windows):** explicitly capture 1–30 seconds from a selected WASAPI loopback device and inspect levels, headroom and spectrum; the capture is not saved or sent elsewhere.
 - Melody-to-MIDI transcription (CREPE pitch tracking, with a lighter fallback).
 - **Chords-to-MIDI** transcription of polyphonic audio (keys, piano, guitar) with Spotify's Basic Pitch, as notes for the piano roll or a `.mid` file.
 - **Drums to MIDI**: a drum loop or stem to kick, snare, clap, closed and open hi-hat, aligned to the beat, as a `.mid` or straight into the step sequencer of the channels you choose (one undo step).
 
-The server exposes 116 tools, plus 6 live resources (project, mixer, transport, channels, patterns, status) that Claude can read directly.
+The server exposes 118 tools, plus 6 live resources (project, mixer, transport, channels, patterns, status) that Claude can read directly.
 
 ## What sets it apart
 
@@ -211,6 +212,7 @@ pip install -e ".[audio]"                    # tempo/key, drums to MIDI, light m
 pip install -e ".[audio,audio-accurate]"     # + CREPE (accurate melody)
 pip install -e ".[audio-chords]"             # chords: then also run
 pip install --no-deps basic-pitch==0.4.0     #   (skips its TensorFlow requirement)
+pip install -e ".[audio-live]"               # bounded Windows WASAPI loopback analysis
 ```
 The installers take `FLMCP_EXTRAS` (`all`, `none`, or any of `audio accurate chords`);
 the Windows installer also asks.
@@ -239,7 +241,7 @@ Or in one line from your terminal:
 claude plugin install rosa-fl-studio --marketplace rosasynthesiz/flstudio-mcp
 ```
 
-The plugin lives in the `claude-plugin/` folder. It adds the `flstudio` MCP server with all 116 tools and a skill that teaches Claude how to use them.
+The plugin lives in the `claude-plugin/` folder. It adds the `flstudio` MCP server with all 118 tools and a skill that teaches Claude how to use them.
 
 - **What runs:** Claude Code starts `uv run` on `claude-plugin/server.py`, a bundled copy of this server, with the dependency versions pinned in `claude-plugin/uv.lock`. `uv` downloads those pinned packages from PyPI the first time it runs, as prebuilt wheels only.
 - **What it needs:** [uv](https://docs.astral.sh/uv/) installed, Python 3.11 or 3.12 already installed (the plugin does not download Python), and FL Studio 2025 or newer. Do the one-time setup described in [Setup](#setup) first (macOS: `fl-studio-mcp setup`; Windows: loopMIDI ports and the MIDI Settings step). Without it, `fl_ping` tells Claude which step is missing.
@@ -277,7 +279,7 @@ Plain-language prompts:
 
 ## Tools
 
-116 tools, grouped by area.
+118 tools, grouped by area.
 
 ### Transport
 
@@ -427,6 +429,8 @@ All plugin tools also reach channel-rack instruments: pass `slot=-1` and the cha
 ### Audio analysis
 
 - `fl_analyze_audio` — Estimate tempo and key of an audio file.
+- `fl_audio_list_loopback_devices` — List Windows speaker loopback devices without capturing audio.
+- `fl_audio_analyze_live` — Capture a selected output for 1–30 seconds and return level/spectral metrics without saving the audio.
 - `fl_extract_melody` — Transcribe a single-line melody from audio to notes.
 - `fl_extract_chords` — Transcribe chords from audio to notes.
 - `fl_extract_drums` — Detect drum hits in a loop or stem and sort them into kick, snare, clap and hi-hats.

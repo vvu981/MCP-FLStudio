@@ -11,7 +11,8 @@ from importlib import metadata
 
 PACKAGES = ["fl-studio-mcp", "fastmcp", "mcp", "pydantic", "mido", "python-rtmidi",
             "pyautogui", "librosa", "soundfile", "numpy", "scipy", "torch", "torchcrepe",
-            "onnxruntime", "basic-pitch", "pretty-midi", "resampy", "scikit-learn", "setuptools"]
+            "soundcard", "onnxruntime", "basic-pitch", "pretty-midi", "resampy",
+            "scikit-learn", "setuptools"]
 
 
 def main() -> int:

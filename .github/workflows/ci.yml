@@ -65,7 +65,7 @@ jobs:
       - name: Install with every extra
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,audio,audio-accurate,audio-chords,gui]"
+          python -m pip install -e ".[dev,audio,audio-accurate,audio-chords,audio-live,gui]"
           python -m pip install --no-deps "basic-pitch==0.4.0"
       - name: Install OpenCV for portable vision tests
         if: runner.os != 'Windows'

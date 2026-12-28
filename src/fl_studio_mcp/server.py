@@ -32,6 +32,7 @@ from .connection import list_ports
 from .protocol import port_from_fl_name, port_to_fl_name
 from .tools import arrange as arrange_tools
 from .tools import audio as audio_tools
+from .tools import audio_live as audio_live_tools
 from .tools import bulk as bulk_tools
 from .tools import capabilities as capabilities_tools
 from .tools import chains as chains_tools
@@ -105,6 +106,7 @@ def build_server() -> FastMCP:
     arrange_tools.register(mcp)     # Arrangement Slice 1: pattern create/clone + markers
     resource_defs.register(mcp)     # MCP resources: fl://status, fl://project, ...
     audio_tools.register(mcp)       # Integration 2/3: audio analysis (tempo/key)
+    audio_live_tools.register(mcp)  # Bounded, opt-in WASAPI loopback analysis
     compose_tools.register(mcp)     # Raga/scale composer: write Claude notes via the bridge
     chains_tools.register(mcp)      # Genre chain setup: map recipes to existing plugins
     export_tools.register(mcp)      # MIDI export: arrangement spec -> type-1 .mid on disk

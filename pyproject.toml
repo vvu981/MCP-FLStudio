@@ -81,6 +81,11 @@ audio-chords = [
     "scikit-learn",
     "typing-extensions",
 ]
+# Bounded, explicit Windows speaker loopback capture. Audio remains in memory.
+audio-live = [
+    "numpy>=1.24",
+    "soundcard>=0.4.3,<1.0; sys_platform == 'win32'",
+]
 # GUI Automation Engine (Windows UI Automation, OpenCV vision, OCR)
 gui = [
     "pywinauto>=0.6.8; sys_platform == 'win32'",

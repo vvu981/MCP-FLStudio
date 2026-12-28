@@ -40,6 +40,7 @@ from .tools import compose as compose_tools
 from .tools import drums as drums_tools
 from .tools import export as export_tools
 from .tools import gui as gui_tools
+from .tools import library as library_tools
 from .tools import loader as loader_tools
 from .tools import mix_doctor as mix_doctor_tools
 from .tools import mixing as mixing_tools
@@ -75,6 +76,8 @@ LIMITS YOU SHOULD KNOW ABOUT (these are FL API limitations, not server bugs)
   - FL's native MIDI API cannot load new VST/AU plugin instances. Use
     fl_gui_load_plugin only for an explicit, catalog-checked GUI load.
   - Cannot load audio files or render audio.
+  - fl_library_search ranks local names and folder metadata; it does not
+    listen to samples or inspect preset contents.
   - Patterns: fl_arrange_new_pattern names and selects the next EMPTY
     pattern, fl_arrange_clone_pattern copies one. Patterns cannot be deleted.
   - FL refuses every write while a dialog is open (the welcome screen
@@ -106,6 +109,7 @@ def build_server() -> FastMCP:
     chains_tools.register(mcp)      # Genre chain setup: map recipes to existing plugins
     export_tools.register(mcp)      # MIDI export: arrangement spec -> type-1 .mid on disk
     presets_tools.register(mcp)     # Preset suggester: read preset names from disk
+    library_tools.register(mcp)     # Local catalog + optional semantic search
     mix_doctor_tools.register(mcp)  # Mix Doctor: diagnose whole mix + gated apply-fixes
     steps_tools.register(mcp)       # Step sequencer: read/write drum steps (safety layer)
     drums_tools.register(mcp)       # Drums to MIDI, optionally into the step sequencer
